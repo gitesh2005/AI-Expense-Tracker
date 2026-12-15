@@ -10,5 +10,5 @@ RUN addgroup -S app && adduser -S -G app app
 COPY --from=build --chown=app:app /app/target/expense-tracker-0.0.1-SNAPSHOT.jar app.jar
 USER app
 EXPOSE 8080
-HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 CMD wget --quiet --spider http://127.0.0.1:8080/api/health || exit 1
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 CMD wget --quiet -O /dev/null "http://127.0.0.1:${PORT:-8080}/api/health" || exit 1
 ENTRYPOINT ["java", "-jar", "app.jar"]

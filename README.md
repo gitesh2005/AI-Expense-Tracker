@@ -18,10 +18,12 @@ inactivity can take 30–60 seconds while it wakes up.
 ### Backend
 
 1. Start MongoDB locally or create a MongoDB Atlas cluster.
-2. Copy `src/main/resources/application.properties.example` to
-   `src/main/resources/application.properties`.
-3. Set `SPRING_DATA_MONGODB_URI`, `GROQ_API_KEY`, `GROQ_API_URL`, `GROQ_MODEL`,
-   and a random `JWT_SECRET` (at least 32 UTF-8 bytes).
+2. The default MongoDB URI is `mongodb://localhost:27017/expense_tracker`.
+   Set `SPRING_MONGODB_URI` in your environment to use a different database.
+   The existing `SPRING_DATA_MONGODB_URI` variable also works. If both are
+   set, `SPRING_MONGODB_URI` takes precedence.
+3. Set a random `JWT_SECRET` (at least 32 UTF-8 bytes). Set `GROQ_API_KEY`,
+   `GROQ_API_URL`, and `GROQ_MODEL` as needed for the AI features.
 4. Keep `CORS_ALLOWED_ORIGINS` at its default for the Vite frontend, or set it
    to a comma-separated list of trusted frontend origins.
 5. Run the API:
@@ -33,6 +35,26 @@ inactivity can take 30–60 seconds while it wakes up.
 The API listens on `http://localhost:8080` by default. `GET /api/health` is a
 public health check; all expense endpoints require a JWT returned by
 `POST /api/auth/register` or `POST /api/auth/login`.
+
+### Render and MongoDB Atlas
+
+1. In Atlas, open your cluster's **Connect → Drivers** screen and copy the
+   connection string. Use an Atlas database user with `readWrite` access to
+   the app database. Percent-encode reserved characters in the username and
+   password. Put your existing database name in the path before `?` and keep
+   the Atlas query options. For a new database, use `expense_tracker`.
+2. Add the Render service's outbound IP ranges to the Atlas project's IP
+   access list. See the [Render guide for MongoDB Atlas](https://render.com/docs/connect-to-mongodb-atlas).
+3. In the Render backend service's **Environment** settings, set
+   `SPRING_MONGODB_URI` to the full connection string and set `JWT_SECRET`.
+   Save the environment and deploy the updated backend. The URI belongs in
+   Render's environment settings.
+4. Check the deploy logs for a successful MongoDB connection and application
+   startup, then sign in through the frontend and load your expenses.
+   A connection attempt to `localhost:27017` on Render means the service is
+   using the local fallback. A MongoDB authentication error points to the
+   database user or credentials. If Atlas server selection times out, check
+   the outbound IP ranges and cluster status.
 
 ### Frontend
 
