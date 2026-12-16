@@ -60,3 +60,13 @@ Start with password and login defenses, then JWT and owner isolation, persistenc
 | BE-04 | PARTIALLY FIXED | Initialize and validate signing configuration at startup. Require a signed token using the configured algorithm, application issuer and audience, a bounded subject and lifetime, and a current account. Remove email from new tokens. Local cryptographic and HTTP coverage is documented in the [test report](SECURITY_TEST_REPORT.md). Hosted configuration and frontend integration remain pending. Browser logout does not revoke a copied token, so replay remains possible until expiration, account removal or a signing-key rotation. |
 
 The production cutover requires verified secret provisioning and a coordinated sign-in reset for sessions issued before Phase 3. The same applies to rollback for sessions issued by the candidate. Token rotation, changes to production settings and a refresh or revocation service were outside this phase.
+
+## Phase 4 remediation
+
+| ID | Status | Change and remaining work |
+| --- | --- | --- |
+| BE-13 | FIXED LOCALLY | The archive list uses an explicit response DTO that omits the owner's persistence identifier. The documented frontend fields are preserved. |
+| BE-15 | FIXED LOCALLY | Previously category editing loaded an owner-scoped document and then performed a broad document save. Between those operations, a concurrent deletion could make the category edit recreate the record. The candidate atomically matches both owner and expense ID, sets only the category, and has upsert disabled. No cross-account write was established from the previous flow. |
+| BE-R01 | PARTIALLY VERIFIED | The candidate was exercised with two synthetic accounts against a disposable local MongoDB. Atlas roles, network policy, installed production indexes, backups and restore procedures remain Phase 5 work. |
+
+The API's public routes are now method-specific. Account lists and derived outputs use owner-scoped queries. Single deletes preserve identical success responses for absent and foreign records. Phase 4 does not make archive-and-clear transactional. See BE-05 for that separate integrity issue.

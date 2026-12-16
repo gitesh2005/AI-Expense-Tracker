@@ -5,6 +5,7 @@ import com.gitu.expense_tracker.entity.MonthlyArchive;
 import com.gitu.expense_tracker.dto.CategoryUpdateRequest;
 import com.gitu.expense_tracker.dto.ExpenseRequest;
 import com.gitu.expense_tracker.dto.ExpenseResponse;
+import com.gitu.expense_tracker.dto.MonthlyArchiveResponse;
 import com.gitu.expense_tracker.exception.ResourceNotFoundException;
 import com.gitu.expense_tracker.repository.ExpenseRepository;
 import com.gitu.expense_tracker.repository.MonthlyArchiveRepository;
@@ -19,6 +20,11 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.mongodb.core.FindAndModifyOptions;
+import org.springframework.data.mongodb.core.MongoOperations;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -53,6 +59,9 @@ public class ExpenseController {
 
     @Autowired
     private ExpenseRepository expenseRepository;
+
+    @Autowired
+    private MongoOperations mongo;
 
     @Autowired
     private CategoryService categoryService;
@@ -142,11 +151,11 @@ public class ExpenseController {
     }
 
     @GetMapping("/archives")
-    public List<MonthlyArchive> getArchives(@RequestParam(defaultValue = "0") int page,
-                                            @RequestParam(defaultValue = "1000") int size,
-                                            @AuthenticationPrincipal UserPrincipal principal) {
+    public List<MonthlyArchiveResponse> getArchives(@RequestParam(defaultValue = "0") int page,
+                                                    @RequestParam(defaultValue = "1000") int size,
+                                                    @AuthenticationPrincipal UserPrincipal principal) {
         return monthlyArchiveRepository.findAllByOwnerId(principal.id(), pageable(page, size, ARCHIVE_SORT))
-                .getContent();
+                .getContent().stream().map(MonthlyArchiveResponse::from).toList();
     }
 
     @GetMapping("/insights")
@@ -212,12 +221,16 @@ public class ExpenseController {
         if (request == null) {
             throw new IllegalArgumentException("Request body is required");
         }
-        Expense expense = expenseRepository.findByIdAndOwnerId(id, principal.id())
-                .orElseThrow(() -> new ResourceNotFoundException("Expense not found"));
         String category = request.category();
         if (category == null || !ALLOWED_CATEGORIES.contains(category)) throw new IllegalArgumentException("Invalid category");
-        expense.setCategory(category);
-        return ExpenseResponse.from(expenseRepository.save(expense));
+
+        Query ownedExpense = Query.query(Criteria.where("id").is(id).and("ownerId").is(principal.id()));
+        Expense updated = mongo.findAndModify(ownedExpense, Update.update("category", category),
+                FindAndModifyOptions.options().returnNew(true), Expense.class);
+        if (updated == null) {
+            throw new ResourceNotFoundException("Expense not found");
+        }
+        return ExpenseResponse.from(updated);
     }
 
     @DeleteMapping("/archives/{id}")

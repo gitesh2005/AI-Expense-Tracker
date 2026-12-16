@@ -55,3 +55,17 @@ Ran `mvnw.cmd -o -B -ntp -Dmaven.repo.local=<isolated-cache> clean verify` in an
 The JWT unit suite covers missing/short signing configuration, lifetime configuration, issuer and audience, legacy claims, missing subject and dates, expired and future-issued tokens, malformed and oversized tokens, signature changes, an unconfigured algorithm, and key mismatch. The authenticated HTTP suite checks the real security filter chain with mocked repositories, verifies a single account lookup and owner-scoped expense query, and checks 401 responses for missing, malformed, duplicate and removed-account credentials. The registration and login response regression tests continued to pass.
 
 Production secret strength, deployment behavior for old sessions, live browser integration, and database-backed account behavior remain pending. No phase changes were deployed. The source and staged changes were checked with redacted Gitleaks 8.30.1.
+
+## Phase 4 — Broken access control and IDOR prevention
+
+Ran `mvnw.cmd -o -B -ntp -Dmaven.repo.local=<isolated-cache> clean verify` in an isolated snapshot with Java 21 and MongoDB Community 8.0.40, verified against MongoDB's published SHA-256. The port supplied to the suite through `AUTHORIZATION_TEST_MONGO_PORT` was selected for a disposable process bound to `127.0.0.1`. The suite overrides the MongoDB URI with its generated loopback database and removes only that fixture database. The wrapper stops its disposable MongoDB process afterward. The initial launch failed with a Windows-incompatible server option. The first Maven attempt then caught a cleanup call on the wrong Spring Data interface. The corrected run exited 0 with `BUILD SUCCESS`.
+
+| Suites | Passed | Failed or errored | Skipped |
+| --- | ---: | ---: | ---: |
+| Existing backend suites | 26 | 0 | 0 |
+| ExpenseAuthorizationTest | 8 | 0 | 0 |
+| **Total** | **34** | **0** | **0** |
+
+The new suite exercises the real Spring Security chain and MongoDB mappings using two synthetic accounts. It covers expense and archive lists, atomic category updates, individual and bulk deletion, archival totals, insights, XLSX export, manual and receipt creation, and the method-specific public routes. Receipt extraction and savings advice use test doubles. Atlas roles, production indexes and browser-to-hosted-backend verification remain pending.
+
+To rerun the database tests, set `AUTHORIZATION_TEST_MONGO_PORT` to a disposable MongoDB listener on loopback and provide synthetic `JWT_SECRET` configuration before running Maven. The database suite is skipped when the port flag is absent. It was enabled for the recorded result. Redacted Gitleaks scans covered the source and staged changes.

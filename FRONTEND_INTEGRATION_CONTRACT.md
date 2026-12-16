@@ -1,6 +1,6 @@
 # Frontend integration contract
 
-This contract describes the backend candidate through Phase 3 and was cross-checked against the completed frontend security documentation. The backend base URL is `https://ai-expense-tracker-ow9p.onrender.com`. The frontend production origin is `https://ai-expense-tracker-frontend.netlify.app`. Hosted behavior and full browser integration remain release gates.
+This contract describes the backend candidate through Phase 4 and was cross-checked against the completed frontend security documentation. The backend base URL is `https://ai-expense-tracker-ow9p.onrender.com`. The frontend production origin is `https://ai-expense-tracker-frontend.netlify.app`. Hosted behavior and full browser integration remain release gates.
 
 ## API
 
@@ -11,16 +11,18 @@ This contract describes the backend candidate through Phase 3 and was cross-chec
 | `POST /api/auth/login` | Public JSON `{email,password}`. Both fields required. Email limited to 254 characters and password to 72 UTF-8 bytes. | 200, same auth response as registration. Invalid credentials and unsupported password encoding return the same 401. |
 | `GET /api/expenses` | Bearer, optional `page` and `size` | 200, array of expense objects, default page 0 and size 1,000. |
 | `POST /api/expenses` | Bearer, JSON `{description,amount,expenseDate?}`. Description 1–200 characters, amount at least 0.01 with at most 10 integer and two fractional digits. Optional date is ISO calendar date and defaults to server today. | 200, saved expense. Category is selected server-side. |
-| `PUT /api/expenses/{id}/category` | Bearer, JSON `{category}` | 200, updated expense. Owner-scoped lookup returns 404 on miss. |
+| `PUT /api/expenses/{id}/category` | Bearer, JSON `{category}` | 200, updated expense. The server updates only the category on a record matching both ID and signed-in owner, and returns 404 on a miss. |
 | `DELETE /api/expenses/{id}` | Bearer, no body | 200, empty body. Controller does not report an owner-scoped miss. |
 | `DELETE /api/expenses` | Bearer, no body | 200, empty body. When expenses exist, server saves a summary before deleting current owner expenses. |
-| `GET /api/expenses/archives` | Bearer, optional `page` and `size` | 200, array with `id`, `ownerId`, `monthLabel`, `totalAmount`, `categoryBreakdown` (JSON serialized as a string), and `archivedDate`. The frontend uses no owner identifier. |
+| `GET /api/expenses/archives` | Bearer, optional `page` and `size` | 200, array with `id`, `monthLabel`, `totalAmount`, `categoryBreakdown` (JSON serialized as a string), and `archivedDate`. The candidate omits the unused persistence field `ownerId`. |
 | `DELETE /api/expenses/archives/{id}` | Bearer, no body | 200, empty body. Controller does not report an owner-scoped miss. |
 | `GET /api/expenses/insights` | Bearer | 200, `{suggestion}`, text only. |
 | `POST /api/expenses/from-screenshot` | Bearer, multipart field `image`, exactly one file expected by client | 200, saved expense. This operation already persists a record. |
 | `GET /api/expenses/export` | Bearer | 200, XLSX attachment named `expenses.xlsx`. |
 
 An expense contains `id`, `description`, `amount` (JSON number), `category`, and `expenseDate` (ISO date). Current categories are Food, Travel, Shopping, Bills, Entertainment, Health and Other. Page numbers are nonnegative and size ranges from 1 to 1,000. Array shapes are used by the existing dashboard.
+
+Single expense and archive deletions remain idempotent. They return the same empty 200 for absent records and records owned by another account. Lists, insights, exports, and archive-and-clear always use the owner from the verified bearer session. Owner or resource IDs supplied in create bodies do not control ownership or server-issued IDs. The frontend filters and searches the account records it has already loaded. This candidate has no standalone search, admin or profile API.
 
 ## Authentication, CORS and errors
 
@@ -30,7 +32,7 @@ Send `Authorization: Bearer <token>` only to the backend origin. The default exp
 
 On candidate rollout, pre-Phase-3 tokens receive a protected-route 401 because they lack the required claims. The existing frontend clears the session and prompts for sign-in. A rollback to the old parser also requires a fresh sign-in for newly issued tokens. Treat the cutover as a planned session reset and avoid serving the old and new versions in parallel for an extended period.
 
-The backend checks signature, token lifetime, application audience and issuer, and current account existence. Protected-route 401 responses retain the JSON envelope and add `WWW-Authenticate: Bearer`. There is no refresh, cookie, server-side logout or per-token revocation API. A copied valid token can be replayed until its expiry, account removal or signing-key rotation.
+The backend checks signature, token lifetime, application audience and issuer, and current account existence. Protected-route 401 responses retain the JSON envelope and add `WWW-Authenticate: Bearer`. The public API allowlist contains the login and registration POSTs and health GET/HEAD. There is no refresh, cookie, server-side logout or per-token revocation API. A copied valid token can be replayed until its expiry, account removal or signing-key rotation.
 
 The configured CORS origin list defaults to the production Netlify origin and `http://localhost:5173`. Allowed methods are GET, POST, PUT, DELETE and OPTIONS under `/api/**`. The source permits request headers including Authorization and Content-Type and does not configure credentialed CORS. Production and every approved preview origin need separate verification. Future limiter work must expose `Retry-After` to approved cross-origin browser clients.
 

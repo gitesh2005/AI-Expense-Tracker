@@ -6,7 +6,8 @@
 - Baseline local and remote `main` `a1ea584a7faa44be008f2a2bfa8427668542f377`
 - Phase 1 checkpoint `d03aa3530054d888e1737b336e883cd15a320d25` was verified at the remote security branch tip after the manual push. Remote and local `main` remained at the baseline.
 - Phase 2 checkpoint `d489855314a3dc37c638f80570ced13ce7c98e65` was verified at the remote security branch tip after the manual push. Remote and local `main` remained at the baseline.
-- Render's production service in My Workspace is linked to `main`. Its latest deployment record was live at the baseline. The ten most recent records contained no Phase 1 or 2 deployment.
+- Phase 3 checkpoint `953858517a1d94150c37cccd4b87de6760073862` was verified at the remote security branch tip after the manual push. Remote and local `main` remained at the baseline.
+- Render's production service in My Workspace is linked to `main`. Its latest deployment record was live at the baseline. The ten most recent records contained no Phase 1–3 deployment.
 - Frontend security phases are complete and their repository remains separate. Read the frontend integration documentation for compatibility before proposing API changes.
 
 | Phase | Scope | Status | Approval |
@@ -14,8 +15,8 @@
 | 1 | Complete backend repository audit | COMPLETED | Approved and executed |
 | 2 | Authentication and password security | COMPLETED | Explicit approval received and executed |
 | 3 | JWT security | COMPLETED | Explicit approval received and executed |
-| 4 | Broken access control and IDOR prevention | AWAITING USER APPROVAL | Pending explicit approval |
-| 5 | MongoDB database security | NOT STARTED | Pending |
+| 4 | Broken access control and IDOR prevention | COMPLETED | Explicit approval received and executed |
+| 5 | MongoDB database security | AWAITING USER APPROVAL | Pending explicit approval |
 | 6 | API input validation and financial integrity | NOT STARTED | Pending |
 | 7 | Rate limiting and abuse prevention | NOT STARTED | Pending |
 | 8 | CORS, HTTPS, CSRF and HTTP security | NOT STARTED | Pending |
@@ -52,6 +53,14 @@ Signing configuration now fails fast, the verifier accepts only the configured H
 
 The isolated offline Maven build passed 26 tests with no skips or failures. The first run detected an incompatible JJWT registry API call, which was replaced with algorithm validation in the key locator before rerunning. Gitleaks source and staged scans are part of the Git review. No frontend, production data, or cloud settings were modified.
 
-This commit is the local Phase 3 checkpoint. Obtain its hash using `git log -1 --format="%H %s" security/backend-hardening`. The last verified remote security branch pointed to Phase 2. Manual Phase 3 push and follow-up verification are pending.
+The Phase 3 checkpoint is verified on GitHub. The Render service continued to run the baseline.
 
-Phase 4 will verify owner-derived access across expense, archive, insights and export routes, tighten authorization where needed, and add cross-account regression tests.
+## Phase 4 checkpoint
+
+Category updates now atomically match ID and authenticated owner, modify only the requested category, and do not upsert (BE-15). Archive lists omit the persistence owner identifier (BE-13). Public authentication and health routes use method-specific rules. Empty 200 responses for single deletions preserve the frontend contract and conceal whether a foreign or absent record exists. Monthly archive transactionality (BE-05) remains pending.
+
+The isolated Java 21 build passed 34 tests, including eight real MongoDB two-account tests, with no failures or skips. The receipt and insight providers were stubbed. MongoDB used a disposable loopback process and a generated fixture database. Hosted Atlas configuration and browser integration remain unverified. No frontend, production data or cloud configuration changed.
+
+This commit is the local Phase 4 checkpoint. Obtain its hash with `git log -1 --format="%H %s" security/backend-hardening`. The last verified remote security branch pointed to Phase 3. Manual Phase 4 push and follow-up verification are pending.
+
+Phase 5 will assess MongoDB role boundaries, network and TLS configuration, query/index behavior and data isolation. Obtain separate approval for any production infrastructure change.
