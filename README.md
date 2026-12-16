@@ -46,6 +46,7 @@ public health check; all expense endpoints require a JWT returned by
    the app database. Percent-encode reserved characters in the username and
    password. Put your existing database name in the path before `?` and keep
    the Atlas query options. For a new database, use `expense_tracker`.
+   Remote connections require TLS, hostname verification, and database credentials.
 2. Add the Render service's outbound IP ranges to the Atlas project's IP
    access list. See the [Render guide for MongoDB Atlas](https://render.com/docs/connect-to-mongodb-atlas).
 3. In the Render backend service's **Environment** settings, set
@@ -58,6 +59,9 @@ public health check; all expense endpoints require a JWT returned by
    using the local fallback. A MongoDB authentication error points to the
    database user or credentials. If Atlas server selection times out, check
    the outbound IP ranges and cluster status.
+
+See [deployment security](DEPLOYMENT_SECURITY.md) for production access-list checks,
+index rollout, and Atlas Free backup and recovery.
 
 ### Frontend
 

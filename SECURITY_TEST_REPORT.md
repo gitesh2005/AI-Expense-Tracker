@@ -69,3 +69,16 @@ Ran `mvnw.cmd -o -B -ntp -Dmaven.repo.local=<isolated-cache> clean verify` in an
 The new suite exercises the real Spring Security chain and MongoDB mappings using two synthetic accounts. It covers expense and archive lists, atomic category updates, individual and bulk deletion, archival totals, insights, XLSX export, manual and receipt creation, and the method-specific public routes. Receipt extraction and savings advice use test doubles. Atlas roles, production indexes and browser-to-hosted-backend verification remain pending.
 
 To rerun the database tests, set `AUTHORIZATION_TEST_MONGO_PORT` to a disposable MongoDB listener on loopback and provide synthetic `JWT_SECRET` configuration before running Maven. The database suite is skipped when the port flag is absent. It was enabled for the recorded result. Redacted Gitleaks scans covered the source and staged changes.
+
+## Phase 5 — MongoDB database security
+
+Ran `mvnw.cmd -o -B -ntp -Dmaven.repo.local=<isolated-cache> clean verify` from an isolated snapshot on Java 21, with a synthetic signing key and disposable loopback MongoDB Community 8.0.40. The full suite initially passed 40 tests. After adding sorted-index explain assertions and a multi-slice regression test, the final clean run passed 41 tests, with no failures or skips. It exited 0, reported `BUILD SUCCESS`, and produced the repackaged backend JAR.
+
+| Suites | Passed | Failed or errored | Skipped |
+| --- | ---: | ---: | ---: |
+| Existing suites other than the expanded database-backed authorization suite | 26 | 0 | 0 |
+| ExpenseAuthorizationTest | 11 | 0 | 0 |
+| MongoSecurityConfigTest | 4 | 0 | 0 |
+| **Total** | **41** | **0** | **0** |
+
+Driver-setting tests cover remote credentials and TLS, hostname validation, loopback compatibility, and startup validation using Boot's effective settings. The disposable database tests cover the existing authorization scenarios, path and offset limits, an installed unique email index with duplicate insert rejection, both index key orders and hinted query plans without a blocking sort, and account archive traversal across multiple slices. The cloud checks read Atlas metadata only. Production authentication, exact Render outbound CIDRs, restricted connectivity and the isolated restore drill remain pending. Gitleaks was run on the source and staged changes with redaction enabled.

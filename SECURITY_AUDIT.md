@@ -70,3 +70,15 @@ The production cutover requires verified secret provisioning and a coordinated s
 | BE-R01 | PARTIALLY VERIFIED | The candidate was exercised with two synthetic accounts against a disposable local MongoDB. Atlas roles, network policy, installed production indexes, backups and restore procedures remain Phase 5 work. |
 
 The API's public routes are now method-specific. Account lists and derived outputs use owner-scoped queries. Single deletes preserve identical success responses for absent and foreign records. Phase 4 does not make archive-and-clear transactional. See BE-05 for that separate integrity issue.
+
+## Phase 5 remediation
+
+| ID | Severity and status | Evidence, impact and remaining work |
+| --- | --- | --- |
+| BE-R01a | High, MANUAL ACTION REQUIRED | The Atlas project has a single access-list entry for `0.0.0.0/0`. The database listener has no source-network restriction. Atlas authentication and TLS still apply. Obtain the actual Render outbound CIDRs and separately authorize the controlled restriction and connectivity check. |
+| BE-R01b | High, MANUAL ACTION REQUIRED | A legacy database user still has `atlasAdmin` without a cluster scope. Another account has cluster-scoped `readWrite` on the application database. Active use by Render and remaining legacy dependencies are unverified. Confirm the runtime and backup identities before separately authorizing any legacy account change. |
+| BE-R01c | Medium, PARTIALLY VERIFIED | Read-only Atlas metadata shows an email index and two-key owner/date indexes. It omits the production unique flag. The candidate locally verifies the unique index and adds owner/date/ID indexes under distinct names for the existing sort. Existing Atlas indexes have not been replaced or dropped. A production backup and restore drill remains pending. |
+| BE-16 | Medium, FIXED LOCALLY | Remote database connections could be configured without application-enforced authentication or TLS verification. The candidate validates effective driver settings before creating the client, rejects hostname bypass, and suppresses the driver's INFO-level client configuration dump. Atlas itself already requires TLS. Hosted startup under the candidate remains unverified. |
+| BE-08 | Medium, PARTIALLY FIXED | Public list offsets are bounded, expense and archive reads use slices and a per-query execution limit, and IDs match the frontend path allowlist. Typed repository and Criteria inputs remain literal values. Bulk archive, insight and export operations still traverse the account's full history. Full-work limits, transactionality (BE-05), and create-idempotency are separate Phase 6/7 work. |
+
+The [deployment runbook](DEPLOYMENT_SECURITY.md) records the Atlas evidence, staged CIDR restriction and rollback, legacy accounts, index rollout, and backup and recovery. No changes were applied to Atlas or Render.

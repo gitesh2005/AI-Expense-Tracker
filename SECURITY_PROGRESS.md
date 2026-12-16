@@ -7,7 +7,8 @@
 - Phase 1 checkpoint `d03aa3530054d888e1737b336e883cd15a320d25` was verified at the remote security branch tip after the manual push. Remote and local `main` remained at the baseline.
 - Phase 2 checkpoint `d489855314a3dc37c638f80570ced13ce7c98e65` was verified at the remote security branch tip after the manual push. Remote and local `main` remained at the baseline.
 - Phase 3 checkpoint `953858517a1d94150c37cccd4b87de6760073862` was verified at the remote security branch tip after the manual push. Remote and local `main` remained at the baseline.
-- Render's production service in My Workspace is linked to `main`. Its latest deployment record was live at the baseline. The ten most recent records contained no Phase 1–3 deployment.
+- Phase 4 checkpoint `8461eb80dbb714a5fcd4d1c52e22d2e3b1635a61` was verified at the remote security branch tip after the manual push. Remote and local `main` remained at the baseline.
+- Render's production service in My Workspace is linked to `main`. Its latest deployment record was live at the baseline. The ten most recent records contained no Phase 1–4 deployment.
 - Frontend security phases are complete and their repository remains separate. Read the frontend integration documentation for compatibility before proposing API changes.
 
 | Phase | Scope | Status | Approval |
@@ -16,8 +17,8 @@
 | 2 | Authentication and password security | COMPLETED | Explicit approval received and executed |
 | 3 | JWT security | COMPLETED | Explicit approval received and executed |
 | 4 | Broken access control and IDOR prevention | COMPLETED | Explicit approval received and executed |
-| 5 | MongoDB database security | AWAITING USER APPROVAL | Pending explicit approval |
-| 6 | API input validation and financial integrity | NOT STARTED | Pending |
+| 5 | MongoDB database security | PARTIALLY COMPLETED | Repository work verified. Production access changes and smoke checks require separate approval |
+| 6 | API input validation and financial integrity | AWAITING USER APPROVAL | Pending explicit approval |
 | 7 | Rate limiting and abuse prevention | NOT STARTED | Pending |
 | 8 | CORS, HTTPS, CSRF and HTTP security | NOT STARTED | Pending |
 | 9 | Groq AI security | NOT STARTED | Pending |
@@ -61,6 +62,14 @@ Category updates now atomically match ID and authenticated owner, modify only th
 
 The isolated Java 21 build passed 34 tests, including eight real MongoDB two-account tests, with no failures or skips. The receipt and insight providers were stubbed. MongoDB used a disposable loopback process and a generated fixture database. Hosted Atlas configuration and browser integration remain unverified. No frontend, production data or cloud configuration changed.
 
-This commit is the local Phase 4 checkpoint. Obtain its hash with `git log -1 --format="%H %s" security/backend-hardening`. The last verified remote security branch pointed to Phase 3. Manual Phase 4 push and follow-up verification are pending.
+The Phase 4 checkpoint is verified on GitHub. The Render service continued to run the baseline.
 
-Phase 5 will assess MongoDB role boundaries, network and TLS configuration, query/index behavior and data isolation. Obtain separate approval for any production infrastructure change.
+## Phase 5 checkpoint
+
+The repository candidate requires authenticated remote MongoDB connections with verified TLS, suppresses the driver's INFO settings dump, and adds stable owner/date/ID indexes without dropping existing indexes. Public page offsets and record ID syntax are bounded. Owner queries use slices with a per-query execution limit. The isolated Maven build passed 41 tests, including 11 disposable MongoDB tests and four connection-policy tests. Redacted source and staged scans are part of the Git review.
+
+Read-only Atlas metadata confirmed the wildcard allowlist and the legacy administrator account. It confirmed the configured restricted account and existing index keys, but did not establish the deployed runtime identity or email index uniqueness in production. Render's documented service-specific outbound tab required dashboard sign-in. Narrow-only connectivity, production account changes and the recovery drill remain pending separate authorization. No production records, network policies, accounts, or deployment settings were changed. See the [deployment runbook](DEPLOYMENT_SECURITY.md) and [audit findings](SECURITY_AUDIT.md#phase-5-remediation).
+
+This commit is the local Phase 5 repository checkpoint. Find the hash with `git log -1 --format="%H %s" security/backend-hardening`. The last verified remote branch pointed to Phase 4. Manual Phase 5 push and follow-up verification are pending.
+
+Phase 6 will review DTO validation, amount and date handling, duplicate submissions and archive integrity while preserving the frontend API and existing financial records.

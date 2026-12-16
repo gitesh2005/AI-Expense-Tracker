@@ -16,9 +16,9 @@ import com.gitu.expense_tracker.service.ScreenshotService;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.FindAndModifyOptions;
 import org.springframework.data.mongodb.core.MongoOperations;
@@ -43,6 +43,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.regex.Pattern;
 import jakarta.validation.Valid;
 
 @RestController
@@ -53,7 +54,9 @@ public class ExpenseController {
     // The response remains a list for compatibility with the dashboard. Clients can request
     // subsequent pages with ?page=N&size=N, while an omitted size is still bounded.
     private static final int MAX_PAGE_SIZE = 1000;
+    private static final long MAX_PAGE_OFFSET = 100_000;
     private static final int BATCH_SIZE = 250;
+    private static final Pattern RECORD_ID = Pattern.compile("[A-Za-z0-9_-]{1,128}");
     private static final Sort EXPENSE_SORT = Sort.by(Sort.Order.desc("expenseDate"), Sort.Order.desc("id"));
     private static final Sort ARCHIVE_SORT = Sort.by(Sort.Order.desc("archivedDate"), Sort.Order.desc("id"));
 
@@ -107,6 +110,7 @@ public class ExpenseController {
 
     @DeleteMapping("/{id}")
     public void deleteExpense(@PathVariable String id, @AuthenticationPrincipal UserPrincipal principal) {
+        requireRecordId(id);
         expenseRepository.deleteByIdAndOwnerId(id, principal.id());
     }
 
@@ -117,7 +121,7 @@ public class ExpenseController {
         BigDecimal total = BigDecimal.ZERO;
         boolean hasExpenses = false;
         int page = 0;
-        Page<Expense> batch;
+        Slice<Expense> batch;
         do {
             batch = expenseRepository.findAllByOwnerId(principal.id(),
                     PageRequest.of(page++, BATCH_SIZE, EXPENSE_SORT));
@@ -162,7 +166,7 @@ public class ExpenseController {
     public Map<String, String> getInsights(@AuthenticationPrincipal UserPrincipal principal) {
         Map<String, BigDecimal> categoryTotals = new TreeMap<>();
         int page = 0;
-        Page<Expense> batch;
+        Slice<Expense> batch;
         do {
             batch = expenseRepository.findAllByOwnerId(principal.id(),
                     PageRequest.of(page++, BATCH_SIZE, EXPENSE_SORT));
@@ -221,6 +225,7 @@ public class ExpenseController {
         if (request == null) {
             throw new IllegalArgumentException("Request body is required");
         }
+        requireRecordId(id);
         String category = request.category();
         if (category == null || !ALLOWED_CATEGORIES.contains(category)) throw new IllegalArgumentException("Invalid category");
 
@@ -235,6 +240,7 @@ public class ExpenseController {
 
     @DeleteMapping("/archives/{id}")
     public void deleteArchive(@PathVariable String id, @AuthenticationPrincipal UserPrincipal principal) {
+        requireRecordId(id);
         monthlyArchiveRepository.deleteByIdAndOwnerId(id, principal.id());
     }
 
@@ -252,7 +258,7 @@ public class ExpenseController {
         int rowIdx = 1;
         BigDecimal total = BigDecimal.ZERO;
         int page = 0;
-        Page<Expense> batch;
+        Slice<Expense> batch;
         do {
             batch = expenseRepository.findAllByOwnerId(principal.id(),
                     PageRequest.of(page++, BATCH_SIZE, EXPENSE_SORT));
@@ -309,7 +315,16 @@ public class ExpenseController {
         if (size < 1 || size > MAX_PAGE_SIZE) {
             throw new IllegalArgumentException("Page size must be between 1 and " + MAX_PAGE_SIZE);
         }
+        if ((long) page * size > MAX_PAGE_OFFSET) {
+            throw new IllegalArgumentException("Page offset must be at most " + MAX_PAGE_OFFSET);
+        }
         return PageRequest.of(page, size, sort);
+    }
+
+    private void requireRecordId(String id) {
+        if (!RECORD_ID.matcher(id).matches()) {
+            throw new IllegalArgumentException("Invalid record ID");
+        }
     }
 
     private String normalizeCategory(String category) {

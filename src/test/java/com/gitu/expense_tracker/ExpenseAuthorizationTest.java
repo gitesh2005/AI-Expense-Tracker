@@ -12,6 +12,7 @@ import com.gitu.expense_tracker.service.SavingsService;
 import com.gitu.expense_tracker.service.ScreenshotService;
 import jakarta.servlet.Filter;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.bson.Document;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.mongodb.MongoDatabaseFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -36,11 +38,14 @@ import tools.jackson.databind.ObjectMapper;
 import java.io.ByteArrayInputStream;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
@@ -98,6 +103,7 @@ class ExpenseAuthorizationTest {
         int port = Integer.parseInt(System.getenv("AUTHORIZATION_TEST_MONGO_PORT"));
         properties.add("spring.mongodb.uri", () -> "mongodb://127.0.0.1:" + port + "/" + DATABASE
                 + "?serverSelectionTimeoutMS=2000&connectTimeoutMS=2000");
+        properties.add("spring.data.mongodb.auto-index-creation", () -> true);
     }
 
     @BeforeEach
@@ -253,6 +259,86 @@ class ExpenseAuthorizationTest {
         mvc.perform(post("/api/auth/future-route")).andExpect(status().isUnauthorized());
         mvc.perform(get(EXPENSES + "/export")).andExpect(status().isUnauthorized());
         mvc.perform(delete(EXPENSES)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void validatesResourceIdentifiersAndCapsPublicOffsets() throws Exception {
+        mvc.perform(delete(EXPENSES + "/{id}", "invalid!id").header(HttpHeaders.AUTHORIZATION, bearer(first)))
+                .andExpect(status().isBadRequest());
+        mvc.perform(delete(EXPENSES + "/archives/{id}", "invalid!id")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(first)))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put(EXPENSES + "/{id}/category", "a".repeat(129))
+                        .header(HttpHeaders.AUTHORIZATION, bearer(first))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"category\":\"Bills\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get(EXPENSES).header(HttpHeaders.AUTHORIZATION, bearer(first))
+                        .param("page", "100").param("size", "1000"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        for (String path : new String[] {EXPENSES, EXPENSES + "/archives"}) {
+            mvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, bearer(first))
+                            .param("page", "2147483647").param("size", "1000"))
+                    .andExpect(status().isBadRequest());
+        }
+        assertTrue(expenses.existsById(firstExpense.getId()));
+        assertTrue(archives.existsById(firstArchive.getId()));
+    }
+
+    @Test
+    void databaseIndexesEnforceUniqueEmailsAndMatchOwnerSorts() {
+        Document email = index("users", "email");
+        assertEquals(new Document("email", 1), email.get("key", Document.class));
+        assertEquals(Boolean.TRUE, email.getBoolean("unique"));
+        User duplicate = new User();
+        duplicate.setEmail(first.getEmail());
+        assertThrows(DuplicateKeyException.class, () -> users.insert(duplicate));
+
+        assertIndexKeys("expenses", "owner_expense_date_id_idx", "expenseDate");
+        assertIndexKeys("monthly_archive", "owner_archived_date_id_idx", "archivedDate");
+    }
+
+    @Test
+    void archiveAggregationFollowsEveryOwnerScopedSlice() throws Exception {
+        List<Expense> batch = IntStream.range(0, 250).mapToObj(index -> {
+            Expense expense = new Expense();
+            expense.setOwnerId(first.getId());
+            expense.setDescription("Fixture " + index);
+            expense.setCategory("Food");
+            expense.setAmount(new BigDecimal("0.10"));
+            expense.setExpenseDate(firstExpense.getExpenseDate());
+            return expense;
+        }).toList();
+        expenses.insert(batch);
+
+        mvc.perform(delete(EXPENSES).header(HttpHeaders.AUTHORIZATION, bearer(first)))
+                .andExpect(status().isOk());
+        mvc.perform(get(EXPENSES + "/archives").header(HttpHeaders.AUTHORIZATION, bearer(first)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].totalAmount").value(35.0));
+        assertTrue(expenses.existsById(secondExpense.getId()));
+    }
+
+    private void assertIndexKeys(String collection, String name, String dateField) {
+        Document keys = index(collection, name).get("key", Document.class);
+        assertEquals(List.of("ownerId", dateField, "_id"), List.copyOf(keys.keySet()));
+        assertEquals(new Document("ownerId", 1).append(dateField, -1).append("_id", -1), keys);
+
+        Document plan = mongo.getMongoDatabase().getCollection(collection)
+                .find(new Document("ownerId", first.getId()))
+                .sort(new Document(dateField, -1).append("_id", -1))
+                .hintString(name)
+                .explain().get("queryPlanner", Document.class).get("winningPlan", Document.class);
+        assertTrue(plan.toJson().contains(name));
+        assertFalse(plan.toJson().contains("\"stage\": \"SORT\""));
+    }
+
+    private Document index(String collection, String name) {
+        for (Document entry : mongo.getMongoDatabase().getCollection(collection).listIndexes()) {
+            if (name.equals(entry.getString("name"))) {
+                return entry;
+            }
+        }
+        throw new AssertionError("Missing index " + name);
     }
 
     private User user() {

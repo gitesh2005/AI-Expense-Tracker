@@ -1,6 +1,6 @@
 # Frontend integration contract
 
-This contract describes the backend candidate through Phase 4 and was cross-checked against the completed frontend security documentation. The backend base URL is `https://ai-expense-tracker-ow9p.onrender.com`. The frontend production origin is `https://ai-expense-tracker-frontend.netlify.app`. Hosted behavior and full browser integration remain release gates.
+This contract describes the backend candidate through Phase 5 and was cross-checked against the completed frontend security documentation. The backend base URL is `https://ai-expense-tracker-ow9p.onrender.com`. The frontend production origin is `https://ai-expense-tracker-frontend.netlify.app`. Hosted behavior and full browser integration remain release gates.
 
 ## API
 
@@ -20,7 +20,7 @@ This contract describes the backend candidate through Phase 4 and was cross-chec
 | `POST /api/expenses/from-screenshot` | Bearer, multipart field `image`, exactly one file expected by client | 200, saved expense. This operation already persists a record. |
 | `GET /api/expenses/export` | Bearer | 200, XLSX attachment named `expenses.xlsx`. |
 
-An expense contains `id`, `description`, `amount` (JSON number), `category`, and `expenseDate` (ISO date). Current categories are Food, Travel, Shopping, Bills, Entertainment, Health and Other. Page numbers are nonnegative and size ranges from 1 to 1,000. Array shapes are used by the existing dashboard.
+An expense contains `id`, `description`, `amount` (JSON number), `category`, and `expenseDate` (ISO date). Current categories are Food, Travel, Shopping, Bills, Entertainment, Health and Other. Page numbers are nonnegative and size ranges from 1 to 1,000. The starting offset `page × size` cannot exceed 100,000. IDs accept normal MongoDB ObjectIds and safe legacy strings matching the frontend's 1–128 character ASCII alphanumeric, underscore and hyphen rule. Invalid IDs and pagination bounds return 400. Existing default lists and array shapes are preserved.
 
 Single expense and archive deletions remain idempotent. They return the same empty 200 for absent records and records owned by another account. Lists, insights, exports, and archive-and-clear always use the owner from the verified bearer session. Owner or resource IDs supplied in create bodies do not control ownership or server-issued IDs. The frontend filters and searches the account records it has already loaded. This candidate has no standalone search, admin or profile API.
 

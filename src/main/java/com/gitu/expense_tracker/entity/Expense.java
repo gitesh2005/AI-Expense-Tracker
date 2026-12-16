@@ -8,7 +8,7 @@ import java.time.LocalDate;
 import java.math.BigDecimal;
 
 @Document(collection = "expenses")
-@CompoundIndex(name = "owner_expense_date_idx", def = "{ 'ownerId': 1, 'expenseDate': -1 }")
+@CompoundIndex(name = "owner_expense_date_id_idx", def = "{ 'ownerId': 1, 'expenseDate': -1, '_id': -1 }")
 @Data
 public class Expense {
 
