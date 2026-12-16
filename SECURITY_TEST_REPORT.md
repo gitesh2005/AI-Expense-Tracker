@@ -26,3 +26,17 @@ Maven exited 0 with `BUILD SUCCESS` and produced a repackaged `expense-tracker-0
 | Read-only `git ls-remote --heads origin` for both relevant refs | Remote `main` matched the original local baseline. Remote `security/backend-hardening` did not exist at the audit checkpoint. |
 
 The baseline has no end-to-end coverage for login and registration, two-account ID isolation, backend upload content and dimensions, transaction rollback, hosted CORS, or browser-to-candidate compatibility. No authenticated production requests or cloud/DB changes were made. No live deployment records, Atlas settings or dependency-wide vulnerability verdict were verified. See [open findings](SECURITY_AUDIT.md).
+
+## Phase 2 — Authentication and password security
+
+Ran `mvnw.cmd -o -B -ntp -Dmaven.repo.local=<isolated-cache> clean verify` against a fresh isolated copy with only reviewed source changes, Java 21, synthetic auth configuration and loopback MongoDB and Groq. The initial sandboxed run stalled during the authentication suite after Mockito attached its agent. It was canceled. The approved isolated rerun exited 0 with `BUILD SUCCESS` and a repackaged JAR.
+
+| Suites | Passed | Failed or errored | Skipped |
+| --- | ---: | ---: | ---: |
+| Existing five baseline suites | 8 | 0 | 0 |
+| AuthControllerTest | 8 | 0 | 0 |
+| **Total** | **16** | **0** | **0** |
+
+The new MockMvc tests cover 72-byte UTF-8 registration, over-limit credentials, invalid registration fields, legacy BCrypt login and email normalization, duplicate pre-check and database conflict responses, generic failures with BCrypt work for missing users, and credential and hash redaction. The existing Spring context test initialized successfully. The completed log contained no generated Spring password warning.
+
+The HTTP tests use a mocked repository and a synthetic token response. They verify the auth controller and service contract. Real MongoDB uniqueness, production timing, and deployed frontend login and registration remain unverified. Redacted Gitleaks 8.30.1 source and staged scans were part of the Phase 2 Git review.

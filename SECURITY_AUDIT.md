@@ -4,7 +4,7 @@
 
 Reviewed the tracked Java 21 and Spring Boot 4.1.1 backend at `a1ea584a7faa44be008f2a2bfa8427668542f377` on 2026-12-16. The review covered controllers, DTOs, services, persistence, authentication and authorization, AI and receipt handling, exports, configuration, Maven and Docker, CI presence, documentation, tests, and all 21 commits reachable from the local refs. The separate frontend's completed integration documentation informed the compatibility review. See the [API contract](FRONTEND_INTEGRATION_CONTRACT.md) and [test report](SECURITY_TEST_REPORT.md).
 
-The most urgent source findings concern authentication abuse controls, financial data integrity when closing a month, and server-side receipt validation. All findings remain open. Phase 1 adds documentation and changes no runtime behavior. Severity reflects expected impact and exposure based on the source. Production exploitability, cloud configuration, and actual attack history were outside the evidence collected.
+The most urgent source findings concern authentication abuse controls, financial data integrity when closing a month, and server-side receipt validation. The baseline table preserves the state observed during Phase 1. The remediation log records later changes. Severity reflects expected impact and exposure based on the source. Production exploitability and actual attack history were outside the evidence collected.
 
 ## Confirmed source findings
 
@@ -43,3 +43,12 @@ Paths ending in `.java` below are relative to `src/main/java/com/gitu/expense_tr
 - Instructions from untrusted text or images, sensitive inputs, provider output validation and inference quotas map to prompt injection, sensitive information disclosure, improper output handling and unbounded consumption. The repository contains no model-controlled tools. [OWASP GenAI Security Project](https://genai.owasp.org/llm-top-10/)
 
 Start with password and login defenses, then JWT and owner isolation, persistence and financial integrity, quotas and HTTP controls, and AI and receipts in their approved order. Production readiness requires an isolated end-to-end frontend/backend check and deployment and rollback verification.
+
+## Phase 2 remediation
+
+| ID | Status | Change and remaining work |
+| --- | --- | --- |
+| BE-01 | OPEN | Per-account and trusted-client throttling, rate-limit responses and operational monitoring remain Phase 7 work. |
+| BE-02 | PARTIALLY FIXED | Unknown-account sign-ins run BCrypt with a process-local dummy hash and return the same 401 as known accounts with an incorrect password. Stored BCrypt costs can vary and this change does not certify that endpoint timing is indistinguishable. The separate registration 409 remains for frontend compatibility. |
+| BE-03 | FIXED LOCALLY | Both auth flows validate the 72-byte UTF-8 BCrypt bound and reject invalid encoding. Login also applies the established email length cap. Existing valid BCrypt hashes remain usable. |
+| BE-12 | PARTIALLY FIXED | Removed Spring Boot's unused generated-user setup. Write-only request credential fields and redacted diagnostics protect plaintext and hashes from ordinary serialization or debug output. General HTTP error and logging work remains Phase 13. |

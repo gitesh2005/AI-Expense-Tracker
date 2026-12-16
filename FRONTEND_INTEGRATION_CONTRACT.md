@@ -1,14 +1,14 @@
 # Frontend integration contract
 
-This is the source-observed Phase 1 contract at backend commit `a1ea584a7faa44be008f2a2bfa8427668542f377`, cross-checked against the completed frontend security documentation. The backend base URL is `https://ai-expense-tracker-ow9p.onrender.com`. The frontend production origin is `https://ai-expense-tracker-frontend.netlify.app`. No contract or frontend changes were made in Phase 1. Hosted behavior and full browser integration remain release gates.
+This contract describes the backend through Phase 2 and was cross-checked against the completed frontend security documentation. The backend base URL is `https://ai-expense-tracker-ow9p.onrender.com`. The frontend production origin is `https://ai-expense-tracker-frontend.netlify.app`. Hosted behavior and full browser integration remain release gates.
 
 ## API
 
 | Method and path | Request | Success |
 | --- | --- | --- |
 | `GET /api/health` | Public | 200, `{"status":"UP"}`. This is a liveness response. |
-| `POST /api/auth/register` | Public JSON `{email,password}`. Valid email, at most 254 characters. Password currently 8–72 characters by DTO validation. | 201, `{token,user:{id,email}}`. Duplicate email returns 409. |
-| `POST /api/auth/login` | Public JSON `{email,password}`. Both fields required. | 200, same auth response as registration. Invalid credentials return 401. |
+| `POST /api/auth/register` | Public JSON `{email,password}`. Valid email, at most 254 characters. Password minimum is eight Java string characters and the BCrypt input limit is 72 UTF-8 bytes. | 201, `{token,user:{id,email}}`. Invalid input returns 400 and duplicate email returns 409. |
+| `POST /api/auth/login` | Public JSON `{email,password}`. Both fields required. Email limited to 254 characters and password to 72 UTF-8 bytes. | 200, same auth response as registration. Invalid credentials and unsupported password encoding return the same 401. |
 | `GET /api/expenses` | Bearer, optional `page` and `size` | 200, array of expense objects, default page 0 and size 1,000. |
 | `POST /api/expenses` | Bearer, JSON `{description,amount,expenseDate?}`. Description 1–200 characters, amount at least 0.01 with at most 10 integer and two fractional digits. Optional date is ISO calendar date and defaults to server today. | 200, saved expense. Category is selected server-side. |
 | `PUT /api/expenses/{id}/category` | Bearer, JSON `{category}` | 200, updated expense. Owner-scoped lookup returns 404 on miss. |
@@ -23,6 +23,8 @@ This is the source-observed Phase 1 contract at backend commit `a1ea584a7faa44be
 An expense contains `id`, `description`, `amount` (JSON number), `category`, and `expenseDate` (ISO date). Current categories are Food, Travel, Shopping, Bills, Entertainment, Health and Other. Page numbers are nonnegative and size ranges from 1 to 1,000. Array shapes are used by the existing dashboard.
 
 ## Authentication, CORS and errors
+
+Phase 2 retains the login and registration payloads, success shapes, legacy BCrypt verification, and duplicate-registration response. The existing frontend handles the 400, 401 and 409 statuses. The 72-byte rule can reject multibyte passwords before the frontend's character limit. No frontend change is required to handle this response. Render and browser verification remain pending for the candidate.
 
 Send `Authorization: Bearer <token>` only to the backend origin. The default expiration is 3,600 seconds and is deployment configurable. The server checks signature, expiry and account identity. There is no refresh, cookie, server-side logout or revocation API. Preserve the frontend behavior of clearing the browser session on an authenticated 401 and requiring sign-in again.
 

@@ -1,6 +1,8 @@
 package com.gitu.expense_tracker.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Data;
+import lombok.ToString;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
@@ -18,6 +20,8 @@ public class User {
     @Indexed(unique = true)
     private String email;
 
+    @JsonIgnore
+    @ToString.Exclude
     private String passwordHash;
 
     @CreatedDate

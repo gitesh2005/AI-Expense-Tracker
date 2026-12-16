@@ -14,23 +14,33 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Locale;
+import java.util.UUID;
 
 @Service
 public class AuthService {
 
+    private static final int BCRYPT_MAX_PASSWORD_BYTES = 72;
+
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final String unknownAccountPasswordHash;
 
     public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.unknownAccountPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
     public AuthResponse register(RegisterRequest request) {
+        if (!canHashPassword(request.password())) {
+            throw new IllegalArgumentException("Password must be valid Unicode and at most 72 UTF-8 bytes");
+        }
+
         String email = normalizeEmail(request.email());
         if (userRepository.existsByEmail(email)) {
             throw new ConflictException("An account with this email already exists");
@@ -49,11 +59,26 @@ public class AuthService {
     }
 
     public AuthResponse login(LoginRequest request) {
+        if (!canHashPassword(request.password())) {
+            throw new InvalidCredentialsException();
+        }
+
         String email = normalizeEmail(request.email());
-        User user = userRepository.findByEmail(email)
-                .filter(candidate -> passwordEncoder.matches(request.password(), candidate.getPasswordHash()))
-                .orElseThrow(InvalidCredentialsException::new);
+        User user = userRepository.findByEmail(email).orElse(null);
+        // Do comparable BCrypt work for a missing account before returning the same failure.
+        String hash = user == null ? unknownAccountPasswordHash : user.getPasswordHash();
+        boolean matches = passwordEncoder.matches(request.password(), hash);
+        if (user == null || !matches) {
+            throw new InvalidCredentialsException();
+        }
         return responseFor(user);
+    }
+
+    private boolean canHashPassword(String password) {
+        return password != null
+                && password.length() <= BCRYPT_MAX_PASSWORD_BYTES
+                && StandardCharsets.UTF_8.newEncoder().canEncode(password)
+                && password.getBytes(StandardCharsets.UTF_8).length <= BCRYPT_MAX_PASSWORD_BYTES;
     }
 
     private AuthResponse responseFor(User user) {

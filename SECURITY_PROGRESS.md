@@ -4,16 +4,15 @@
 - Remote `https://github.com/gitesh2005/AI-Expense-Tracker.git`
 - Dedicated branch `security/backend-hardening`
 - Baseline local and remote `main` `a1ea584a7faa44be008f2a2bfa8427668542f377`
-- Phase 1 audit checkpoint is this documentation commit. Obtain the local hash from Git history with `git log -1 --format="%H %s" security/backend-hardening`.
-- Remote branch absent at last verification on 2026-12-16. Manual push pending. Confirm the remote commit and unchanged main after the user reports the push.
-- The checkpoint uses Render's documented `[skip render]` marker. Render MCP returned no selected workspace, so the service's actual linked branch and deployment records require verification in the correct workspace or dashboard.
+- Phase 1 checkpoint `d03aa3530054d888e1737b336e883cd15a320d25` was verified at the remote security branch tip after the manual push. Remote and local `main` remained at the baseline.
+- Render's production service in My Workspace is linked to `main`. Its latest deployment record was live at the baseline. The ten most recent records contained no Phase 1 deployment.
 - Frontend security phases are complete and their repository remains separate. Read the frontend integration documentation for compatibility before proposing API changes.
 
 | Phase | Scope | Status | Approval |
 | ---: | --- | --- | --- |
 | 1 | Complete backend repository audit | COMPLETED | Approved and executed |
-| 2 | Authentication and password security | AWAITING USER APPROVAL | Pending explicit approval |
-| 3 | JWT security | NOT STARTED | Pending |
+| 2 | Authentication and password security | COMPLETED | Explicit approval received and executed |
+| 3 | JWT security | AWAITING USER APPROVAL | Pending explicit approval |
 | 4 | Broken access control and IDOR prevention | NOT STARTED | Pending |
 | 5 | MongoDB database security | NOT STARTED | Pending |
 | 6 | API input validation and financial integrity | NOT STARTED | Pending |
@@ -36,6 +35,14 @@ High priority findings are the lack of application-level abuse controls (BE-01),
 
 Maven clean verify passed, 8 passed, 0 failed, 0 skipped. Gitleaks reported zero matches across 21 locally reachable commits. Docker runtime and scanning, cloud settings, and live frontend/backend compatibility are pending. The production merge requires successful end-to-end integration verification with an isolated or explicitly approved environment. No production variables or data were changed.
 
-Phase 2 will review BCrypt parameters, password length and byte handling, credential error behavior, and login work for missing accounts. Preserve the frontend registration/login payloads, existing valid passwords, auth response shape and predictable status codes. Add focused regression tests and rerun Maven before the phase-specific local commit.
-
 Continue one approved phase at a time. Commit reviewed and tested changes locally on this backend branch. Give the user an explicit PowerShell push command, then verify the push after their confirmation. Wait for separate approval to begin the following phase. Production deploys, repository merges, and cloud or credential changes require separate authorization.
+
+## Phase 2 checkpoint
+
+Phase 2 makes the existing BCrypt cost explicit, validates UTF-8 password input before hashing, protects credentials in serialization and diagnostics, disables the unused generated Spring user, and brings BCrypt work closer for missing and known accounts. The registration conflict response and existing valid login hashes are preserved. BE-03 is fixed locally. BE-02 and BE-12 are partially fixed, and BE-01 remains open for Phase 7. See [remediation status](SECURITY_AUDIT.md#phase-2-remediation).
+
+The isolated offline Maven build passed all 16 tests, including eight new authentication tests. Gitleaks was run on the staged Phase 2 change. Isolated MongoDB integration and final browser verification remain pending. No frontend, production data or cloud configuration changes were required.
+
+This commit is the local Phase 2 checkpoint. Obtain its hash using `git log -1 --format="%H %s" security/backend-hardening`. The verified remote remains at the Phase 1 checkpoint. Manual Phase 2 push and follow-up verification are pending.
+
+Phase 3 will review JWT algorithm and claim validation, signing configuration and token lifecycle. Preserve bearer compatibility with the existing hardened frontend. Coordinate any claim migration and configuration changes before release.
