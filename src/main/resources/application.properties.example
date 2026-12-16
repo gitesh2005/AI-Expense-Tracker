@@ -6,7 +6,7 @@ logging.level.org.mongodb.driver.client=WARN
 groq.api.key=${GROQ_API_KEY:}
 groq.api.url=${GROQ_API_URL:}
 groq.model=${GROQ_MODEL:openai/gpt-oss-20b}
-groq.screenshot-model=${GROQ_SCREENSHOT_MODEL:qwen/qwen3.6-27b}
+groq.screenshot-model=${GROQ_SCREENSHOT_MODEL:qwen/qwen3.8-27b}
 
 security.jwt.secret=${JWT_SECRET}
 security.jwt.expiration=${JWT_EXPIRATION_SECONDS:3600}

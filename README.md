@@ -25,8 +25,9 @@ inactivity can take 30–60 seconds while it wakes up.
 3. Set `JWT_SECRET` to a unique cryptographically random value (at least 32 UTF-8
    bytes). The service validates signing configuration at startup. The optional
    `JWT_EXPIRATION_SECONDS` defaults to 3600 and accepts 1 through 86400 seconds.
-   Set `GROQ_API_KEY`,
-   `GROQ_API_URL`, and `GROQ_MODEL` as needed for the AI features.
+   To enable Groq, set its private `GROQ_API_KEY` and set `GROQ_API_URL` to
+   `https://api.groq.com/openai/v1/chat/completions`. Choose optional model
+   overrides with `GROQ_MODEL` and `GROQ_SCREENSHOT_MODEL`.
 4. Leave `CORS_ALLOWED_ORIGINS` unset for the default frontend origins, or set
    a comma-separated list of exact trusted origins. Render defaults to the
    deployed Netlify frontend, and local runs also allow Vite on localhost.

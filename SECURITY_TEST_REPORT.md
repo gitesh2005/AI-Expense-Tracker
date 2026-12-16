@@ -126,3 +126,15 @@ Ran `mvnw.cmd -o -B -ntp -Dmaven.repo.local=<isolated-cache> clean verify` on Ja
 Tests verify strict and default origin configuration, successful approved preflights, blocked origins and unapproved methods and headers, browser-readable retry and download headers, no credentialed CORS, bearer-required mutations, no-store on success and 401, CSP and other security headers, and HSTS behind Render and on secure standalone requests. A forwarded scheme header cannot activate HSTS on local HTTP.
 
 For the existing public Render health endpoint, HTTP returned 301 to HTTPS. The first HTTPS attempt timed out at 35 seconds. A retry returned 200 with one-year HSTS including subdomains, no-store, nosniff and frame denial. This verifies the baseline only. Candidate hosted browser behavior and preview allowlists remain release checks. No hosted API mutations or deployment were run. Source and staged changes were scanned with redacted Gitleaks.
+
+## Phase 9 — Groq AI security
+
+Ran `mvnw.cmd -o -B -ntp -Dmaven.repo.local=<isolated-cache> clean verify` on Java 21 with a disposable loopback MongoDB replica set, no configured live Groq credentials and mocked provider calls. The final run exited 0 and produced the repackaged JAR.
+
+| Suites | Passed | Failed or errored | Skipped |
+| --- | ---: | ---: | ---: |
+| Existing regression tests outside the consolidated provider suites | 63 | 0 | 0 |
+| GroqSecurityTest, including the three carried-forward provider scenarios | 10 | 0 | 0 |
+| **Total** | **73** | **0** | **0** |
+
+The Groq suite covers the destination allowlist, rejected redirects, bounded responses, malformed responses, tool-call rejection, single-attempt timeout fallback, locally categorized expenses when the service is disabled, strict receipt amounts and field ownership, and minimized advisory inputs. Current Groq credentials, actual model access, provider retention and live provider response behavior were not tested. Source and staged changes were scanned with redacted Gitleaks.

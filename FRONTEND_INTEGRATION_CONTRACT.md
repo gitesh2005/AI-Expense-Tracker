@@ -1,6 +1,6 @@
 # Frontend integration contract
 
-This contract describes the backend candidate through Phase 8 and was cross-checked against the completed frontend security documentation. The backend base URL is `https://ai-expense-tracker-ow9p.onrender.com`. The frontend production origin is `https://ai-expense-tracker-frontend.netlify.app`. Hosted behavior and full browser integration remain release gates.
+This contract describes the backend candidate through Phase 9 and was cross-checked against the completed frontend security documentation. The backend base URL is `https://ai-expense-tracker-ow9p.onrender.com`. The frontend production origin is `https://ai-expense-tracker-frontend.netlify.app`. Hosted behavior and full browser integration remain release gates.
 
 ## API
 
@@ -44,6 +44,8 @@ The application error envelope uses `timestamp`, `status`, `error`, `message`, `
 
 ## Receipt and release compatibility
 
-The backend currently recognizes declared PNG, JPEG, and WebP MIME types, rejects empty files, and configures 5 MB limits for both the file and full multipart request. The frontend subtracts multipart overhead from its upload cap and applies 8,192 pixels per side and 24 megapixels as client safeguards. Backend content and dimension verification remain Phase 10 work. Preserve the single automatic save and response shape until a separately approved preview/confirm transition is defined.
+The backend currently recognizes declared PNG, JPEG, and WebP MIME types, rejects empty files, and configures 5 MB limits for both the file and full multipart request. The frontend subtracts multipart overhead from its upload cap and applies 8,192 pixels per side and 24 megapixels as client safeguards. Backend content and dimension verification remain Phase 10 work. Receipt extraction accepts only a bounded description and positive decimal amount from the provider. Owner and date are server-selected, and receipt categories are assigned locally. Provider unavailability returns a safe 503, and invalid extraction returns 400. Manual category and savings advice fall back safely when Groq is unavailable.
+
+The existing authenticated receipt upload still saves one expense and returns the documented expense shape. Preview before persistence requires a separately approved frontend and backend transition. Keep the UI clear that the current preview opens after the save.
 
 Before a production merge, verify the approved frontend against a backend candidate using synthetic accounts and isolated persistence. Cover registration, login and expiration, two-account isolation, date and decimal handling, archive and export, receipt and insight workflows, CORS including error responses, and browser visibility of rate-limit headers. Record the candidate revision and results. Coordinate any incompatible API change before either repository adopts it.

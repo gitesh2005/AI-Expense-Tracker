@@ -30,7 +30,7 @@ public class ExpenseCreationService {
 
     public Expense create(String ownerId, ExpenseRequest request, String requestKey) {
         if (requestKey == null) {
-            return expenses.insert(newExpense(ownerId, request));
+            return expenses.insert(manualExpense(ownerId, request));
         }
         if (!REQUEST_KEY.matcher(requestKey).matches()) {
             throw new IllegalArgumentException("Idempotency-Key must be 1–128 letters, digits, underscores or hyphens");
@@ -42,7 +42,7 @@ public class ExpenseCreationService {
             return validateReplay(existing.get(), fingerprint);
         }
 
-        Expense expense = newExpense(ownerId, request);
+        Expense expense = manualExpense(ownerId, request);
         expense.setCreateRequestKey(requestKey);
         expense.setCreateRequestFingerprint(fingerprint);
         try {
@@ -53,13 +53,23 @@ public class ExpenseCreationService {
         }
     }
 
-    private Expense newExpense(String ownerId, ExpenseRequest request) {
+    public Expense createReceipt(String ownerId, ExpenseRequest request) {
+        String category = CategoryService.fallbackCategory(request.description());
+        return expenses.insert(newExpense(ownerId, request, category));
+    }
+
+    private Expense manualExpense(String ownerId, ExpenseRequest request) {
+        String category = CategoryService.normalizeCategory(categories.categorize(request.description().trim()));
+        return newExpense(ownerId, request, category);
+    }
+
+    private Expense newExpense(String ownerId, ExpenseRequest request, String category) {
         Expense expense = new Expense();
         expense.setOwnerId(ownerId);
         expense.setDescription(request.description().trim());
         expense.setAmount(request.amount());
         expense.setExpenseDate(request.expenseDate() == null ? LocalDate.now() : request.expenseDate());
-        expense.setCategory(CategoryService.normalizeCategory(categories.categorize(expense.getDescription())));
+        expense.setCategory(category);
         return expense;
     }
 

@@ -11,7 +11,8 @@
 - Phase 5 checkpoint `bd70a347567d1d2dda6e41845b2a22e8a6ffe559` was verified at the remote security branch tip after the manual push. Remote and local `main` remained at the baseline.
 - Phase 6 checkpoint `12640cc3e6b617e085c1a6416f98c3d544706396` was verified at the remote security branch tip after the manual push. Remote and local `main` remained at the baseline.
 - Phase 7 checkpoint `e53122c2061bdc26e3c1abbbbc3944a1696e45f0` was verified at the remote security branch tip after the manual push. Remote and local `main` remained at the baseline.
-- Render's production service in My Workspace is linked to `main`. Its latest deployment record was live at the baseline. The ten most recent records contained no Phase 1–7 deployment.
+- Phase 8 checkpoint `d3761babea2ccb71516b8813efad85c178ed0416` was verified at the remote security branch tip after the manual push. Remote and local `main` remained at the baseline.
+- Render's production service in My Workspace is linked to `main`. Its latest deployment record was live at the baseline. The ten most recent records contained no Phase 1–8 deployment.
 - Frontend security phases are complete and their repository remains separate. Read the frontend integration documentation for compatibility before proposing API changes.
 
 | Phase | Scope | Status | Approval |
@@ -24,8 +25,8 @@
 | 6 | API input validation and financial integrity | COMPLETED | Explicit approval received and repository changes verified |
 | 7 | Rate limiting and abuse prevention | COMPLETED | Explicit approval received and repository changes verified |
 | 8 | CORS, HTTPS, CSRF and HTTP security | COMPLETED | Explicit approval received and repository changes verified |
-| 9 | Groq AI security | AWAITING USER APPROVAL | Pending explicit approval |
-| 10 | Screenshot and file-upload security | NOT STARTED | Pending |
+| 9 | Groq AI security | COMPLETED | Explicit approval received and repository changes verified |
+| 10 | Screenshot and file-upload security | AWAITING USER APPROVAL | Pending explicit approval |
 | 11 | Secrets and repository security | NOT STARTED | Pending |
 | 12 | Dependency and Docker security | NOT STARTED | Pending |
 | 13 | Error handling, logging and monitoring | NOT STARTED | Pending |
@@ -97,4 +98,12 @@ CORS now validates exact configured origins and allows only the methods and head
 
 The isolated Java 21 Maven build passed 66 tests with no failures or skips. Read-only checks confirmed the live baseline public HTTP redirect and HTTPS headers. The first HTTPS check timed out and the retry succeeded. Source and staged scans are part of the Git review. Candidate hosted behavior, any preview origins and browser integration remain pending. No frontend, production data, or cloud settings changed.
 
-This commit is the local Phase 8 checkpoint on `security/backend-hardening`. The last verified remote security branch pointed to Phase 7. Manual Phase 8 push and follow-up verification are pending. Phase 9 will review Groq request and response validation, resource bounds, and the isolation of provider credentials and user data.
+The Phase 8 checkpoint is verified on GitHub. The Render service continued to run the baseline.
+
+## Phase 9 checkpoint
+
+Groq calls use a pinned destination and a bounded client with a single application attempt. Provider output is validated before use. Receipt fields cannot set ownership or date, and receipt categorization stays local. The candidate updates the default receipt model to Groq's documented replacement. The existing upload still saves one expense, and a pre-save confirmation flow requires coordinated frontend work.
+
+The isolated Maven build passed 73 tests. It used mocked provider responses, synthetic credentials, and disposable MongoDB. No live Groq calls, frontend edits, cloud settings changes or deployment were performed. Hosted model overrides, provider behavior and data retention remain staging checks. See the [deployment runbook](DEPLOYMENT_SECURITY.md#groq-configuration--phase-9).
+
+This commit is the local Phase 9 checkpoint. Manual push and verification are pending. Phase 10 will cover receipt file signatures, allowed formats, dimensions and safe image handling.

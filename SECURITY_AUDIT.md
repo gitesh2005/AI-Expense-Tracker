@@ -109,3 +109,13 @@ The [deployment runbook](DEPLOYMENT_SECURITY.md#application-rate-limits--phase-7
 | --- | --- | --- |
 | BE-R02 | PARTIALLY VERIFIED | Confirmed the live baseline's public HTTP redirect to HTTPS and HSTS, no-store, nosniff, and frame-denial headers. Candidate behavior is covered by local tests. Preview origins, hosted browser access, and candidate responses at Render's edge remain to be verified. |
 | BE-18 | FIXED LOCALLY | The candidate rejects wildcard and malformed origin configuration, restricts preflight request headers to those needed by supported clients, and defaults to only the Netlify origin on Render. Bearer-only stateless behavior remains explicit. The candidate sets no-referrer and an API-document CSP in addition to HSTS, nosniff, frame denial and no-store. |
+
+## Phase 9 remediation
+
+| ID | Status | Evidence and remaining work |
+| --- | --- | --- |
+| BE-09 | FIXED LOCALLY | All AI requests share one pinned HTTPS destination, redirect rejection, bounded transport, limited output tokens, strict response checks, and safe fallbacks. No tool or model-generated operation runs. Hosted Groq compatibility and provider policy remain open. |
+| BE-07 | PARTIALLY FIXED | The receipt schema permits only a bounded description and valid decimal amount. Receipt categorization stays local and the server owns date and identity. Explicit upload still saves one expense under the existing contract. |
+| BE-06 | OPEN | Actual receipt file signature, dimensions, image safety and metadata need Phase 10 verification. |
+
+Manual categorization treats the description as data and masks common identifiers before sending it. AI suggestions stay advisory. The existing receipt flow cannot provide a pre-save review without a coordinated API and frontend change. [Frontend contract](FRONTEND_INTEGRATION_CONTRACT.md#receipt-and-release-compatibility)

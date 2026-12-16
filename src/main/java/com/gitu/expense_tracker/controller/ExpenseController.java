@@ -158,7 +158,7 @@ public class ExpenseController {
             throw new IllegalArgumentException("Description must be 1-200 characters");
         }
         ExpenseRequest request = new ExpenseRequest(description, ExpenseAmount.parse(extracted.get("amount")), null);
-        return ExpenseResponse.from(expenseCreationService.create(principal.id(), request, null));
+        return ExpenseResponse.from(expenseCreationService.createReceipt(principal.id(), request));
     }
 
     @PutMapping("/{id}/category")
