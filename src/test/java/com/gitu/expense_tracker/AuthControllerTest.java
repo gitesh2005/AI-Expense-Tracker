@@ -7,7 +7,6 @@ import com.gitu.expense_tracker.entity.User;
 import com.gitu.expense_tracker.exception.GlobalExceptionHandler;
 import com.gitu.expense_tracker.repository.UserRepository;
 import com.gitu.expense_tracker.security.JwtService;
-import com.gitu.expense_tracker.security.UserPrincipal;
 import com.gitu.expense_tracker.service.AuthService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -66,7 +65,7 @@ class AuthControllerTest {
             user.setId("user-id");
             return user;
         });
-        when(jwtService.generateToken(new UserPrincipal("user-id", EMAIL))).thenReturn(TOKEN);
+        when(jwtService.generateToken("user-id")).thenReturn(TOKEN);
 
         mvc.perform(credentials("register", "Person@Example.Test", password))
                 .andExpect(status().isCreated())
@@ -113,7 +112,7 @@ class AuthControllerTest {
         user.setEmail(EMAIL);
         user.setPasswordHash(new BCryptPasswordEncoder(BCryptPasswordEncoder.BCryptVersion.$2B, 8).encode(PASSWORD));
         when(repository.findByEmail(EMAIL)).thenReturn(Optional.of(user));
-        when(jwtService.generateToken(new UserPrincipal("user-id", EMAIL))).thenReturn(TOKEN);
+        when(jwtService.generateToken("user-id")).thenReturn(TOKEN);
 
         mvc.perform(credentials("login", "PERSON@example.test", PASSWORD))
                 .andExpect(status().isOk())

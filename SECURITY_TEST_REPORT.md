@@ -40,3 +40,18 @@ Ran `mvnw.cmd -o -B -ntp -Dmaven.repo.local=<isolated-cache> clean verify` again
 The new MockMvc tests cover 72-byte UTF-8 registration, over-limit credentials, invalid registration fields, legacy BCrypt login and email normalization, duplicate pre-check and database conflict responses, generic failures with BCrypt work for missing users, and credential and hash redaction. The existing Spring context test initialized successfully. The completed log contained no generated Spring password warning.
 
 The HTTP tests use a mocked repository and a synthetic token response. They verify the auth controller and service contract. Real MongoDB uniqueness, production timing, and deployed frontend login and registration remain unverified. Redacted Gitleaks 8.30.1 source and staged scans were part of the Phase 2 Git review.
+
+## Phase 3 — JWT security
+
+Ran `mvnw.cmd -o -B -ntp -Dmaven.repo.local=<isolated-cache> clean verify` in an isolated snapshot with Temurin Java 21, a synthetic signing key and loopback MongoDB and Groq. The first run reported 13 errors because JJWT 0.12.6 rejects clearing its signature registry. The final code validates the expected algorithm in the key locator before supplying the signing key. The clean rerun exited 0, reported `BUILD SUCCESS`, and produced the repackaged JAR.
+
+| Suites | Passed | Failed or errored | Skipped |
+| --- | ---: | ---: | ---: |
+| Existing suites other than the expanded JWT unit suite | 14 | 0 | 0 |
+| JwtServiceTest | 8 | 0 | 0 |
+| JwtAuthenticationTest | 4 | 0 | 0 |
+| **Total** | **26** | **0** | **0** |
+
+The JWT unit suite covers missing/short signing configuration, lifetime configuration, issuer and audience, legacy claims, missing subject and dates, expired and future-issued tokens, malformed and oversized tokens, signature changes, an unconfigured algorithm, and key mismatch. The authenticated HTTP suite checks the real security filter chain with mocked repositories, verifies a single account lookup and owner-scoped expense query, and checks 401 responses for missing, malformed, duplicate and removed-account credentials. The registration and login response regression tests continued to pass.
+
+Production secret strength, deployment behavior for old sessions, live browser integration, and database-backed account behavior remain pending. No phase changes were deployed. The source and staged changes were checked with redacted Gitleaks 8.30.1.

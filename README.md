@@ -22,7 +22,10 @@ inactivity can take 30–60 seconds while it wakes up.
    Set `SPRING_MONGODB_URI` in your environment to use a different database.
    The existing `SPRING_DATA_MONGODB_URI` variable also works. If both are
    set, `SPRING_MONGODB_URI` takes precedence.
-3. Set a random `JWT_SECRET` (at least 32 UTF-8 bytes). Set `GROQ_API_KEY`,
+3. Set `JWT_SECRET` to a unique cryptographically random value (at least 32 UTF-8
+   bytes). The service validates signing configuration at startup. The optional
+   `JWT_EXPIRATION_SECONDS` defaults to 3600 and accepts 1 through 86400 seconds.
+   Set `GROQ_API_KEY`,
    `GROQ_API_URL`, and `GROQ_MODEL` as needed for the AI features.
 4. Keep `CORS_ALLOWED_ORIGINS` at its default for the Vite frontend, or set it
    to a comma-separated list of trusted frontend origins.

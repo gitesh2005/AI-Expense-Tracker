@@ -52,3 +52,11 @@ Start with password and login defenses, then JWT and owner isolation, persistenc
 | BE-02 | PARTIALLY FIXED | Unknown-account sign-ins run BCrypt with a process-local dummy hash and return the same 401 as known accounts with an incorrect password. Stored BCrypt costs can vary and this change does not certify that endpoint timing is indistinguishable. The separate registration 409 remains for frontend compatibility. |
 | BE-03 | FIXED LOCALLY | Both auth flows validate the 72-byte UTF-8 BCrypt bound and reject invalid encoding. Login also applies the established email length cap. Existing valid BCrypt hashes remain usable. |
 | BE-12 | PARTIALLY FIXED | Removed Spring Boot's unused generated-user setup. Write-only request credential fields and redacted diagnostics protect plaintext and hashes from ordinary serialization or debug output. General HTTP error and logging work remains Phase 13. |
+
+## Phase 3 remediation
+
+| ID | Status | Change and remaining work |
+| --- | --- | --- |
+| BE-04 | PARTIALLY FIXED | Initialize and validate signing configuration at startup. Require a signed token using the configured algorithm, application issuer and audience, a bounded subject and lifetime, and a current account. Remove email from new tokens. Local cryptographic and HTTP coverage is documented in the [test report](SECURITY_TEST_REPORT.md). Hosted configuration and frontend integration remain pending. Browser logout does not revoke a copied token, so replay remains possible until expiration, account removal or a signing-key rotation. |
+
+The production cutover requires verified secret provisioning and a coordinated sign-in reset for sessions issued before Phase 3. The same applies to rollback for sessions issued by the candidate. Token rotation, changes to production settings and a refresh or revocation service were outside this phase.

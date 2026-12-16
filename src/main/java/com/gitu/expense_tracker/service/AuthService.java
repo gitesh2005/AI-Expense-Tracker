@@ -9,7 +9,6 @@ import com.gitu.expense_tracker.exception.ConflictException;
 import com.gitu.expense_tracker.exception.InvalidCredentialsException;
 import com.gitu.expense_tracker.repository.UserRepository;
 import com.gitu.expense_tracker.security.JwtService;
-import com.gitu.expense_tracker.security.UserPrincipal;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -82,7 +81,7 @@ public class AuthService {
     }
 
     private AuthResponse responseFor(User user) {
-        return new AuthResponse(jwtService.generateToken(new UserPrincipal(user.getId(), user.getEmail())),
+        return new AuthResponse(jwtService.generateToken(user.getId()),
                 UserResponse.from(user));
     }
 

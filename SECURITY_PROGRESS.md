@@ -5,15 +5,16 @@
 - Dedicated branch `security/backend-hardening`
 - Baseline local and remote `main` `a1ea584a7faa44be008f2a2bfa8427668542f377`
 - Phase 1 checkpoint `d03aa3530054d888e1737b336e883cd15a320d25` was verified at the remote security branch tip after the manual push. Remote and local `main` remained at the baseline.
-- Render's production service in My Workspace is linked to `main`. Its latest deployment record was live at the baseline. The ten most recent records contained no Phase 1 deployment.
+- Phase 2 checkpoint `d489855314a3dc37c638f80570ced13ce7c98e65` was verified at the remote security branch tip after the manual push. Remote and local `main` remained at the baseline.
+- Render's production service in My Workspace is linked to `main`. Its latest deployment record was live at the baseline. The ten most recent records contained no Phase 1 or 2 deployment.
 - Frontend security phases are complete and their repository remains separate. Read the frontend integration documentation for compatibility before proposing API changes.
 
 | Phase | Scope | Status | Approval |
 | ---: | --- | --- | --- |
 | 1 | Complete backend repository audit | COMPLETED | Approved and executed |
 | 2 | Authentication and password security | COMPLETED | Explicit approval received and executed |
-| 3 | JWT security | AWAITING USER APPROVAL | Pending explicit approval |
-| 4 | Broken access control and IDOR prevention | NOT STARTED | Pending |
+| 3 | JWT security | COMPLETED | Explicit approval received and executed |
+| 4 | Broken access control and IDOR prevention | AWAITING USER APPROVAL | Pending explicit approval |
 | 5 | MongoDB database security | NOT STARTED | Pending |
 | 6 | API input validation and financial integrity | NOT STARTED | Pending |
 | 7 | Rate limiting and abuse prevention | NOT STARTED | Pending |
@@ -43,6 +44,14 @@ Phase 2 makes the existing BCrypt cost explicit, validates UTF-8 password input 
 
 The isolated offline Maven build passed all 16 tests, including eight new authentication tests. Gitleaks was run on the staged Phase 2 change. Isolated MongoDB integration and final browser verification remain pending. No frontend, production data or cloud configuration changes were required.
 
-This commit is the local Phase 2 checkpoint. Obtain its hash using `git log -1 --format="%H %s" security/backend-hardening`. The verified remote remains at the Phase 1 checkpoint. Manual Phase 2 push and follow-up verification are pending.
+The Phase 2 checkpoint is verified on GitHub. The Render service continued to run the baseline.
 
-Phase 3 will review JWT algorithm and claim validation, signing configuration and token lifecycle. Preserve bearer compatibility with the existing hardened frontend. Coordinate any claim migration and configuration changes before release.
+## Phase 3 checkpoint
+
+Signing configuration now fails fast, the verifier accepts only the configured HMAC algorithm, and protected calls require signature validation, issuer, audience, subject, a valid token lifetime, and a current account. Email stays in the auth response and is omitted from newly issued claims. BE-04 is partially fixed because per-token revocation remains unavailable and hosted configuration and browser verification are pending. Once deployed, this change requires users with old bearer tokens to sign in again. See the [frontend contract](FRONTEND_INTEGRATION_CONTRACT.md#authentication-cors-and-errors).
+
+The isolated offline Maven build passed 26 tests with no skips or failures. The first run detected an incompatible JJWT registry API call, which was replaced with algorithm validation in the key locator before rerunning. Gitleaks source and staged scans are part of the Git review. No frontend, production data, or cloud settings were modified.
+
+This commit is the local Phase 3 checkpoint. Obtain its hash using `git log -1 --format="%H %s" security/backend-hardening`. The last verified remote security branch pointed to Phase 2. Manual Phase 3 push and follow-up verification are pending.
+
+Phase 4 will verify owner-derived access across expense, archive, insights and export routes, tighten authorization where needed, and add cross-account regression tests.

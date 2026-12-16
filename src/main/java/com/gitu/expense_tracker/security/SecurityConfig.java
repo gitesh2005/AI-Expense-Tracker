@@ -2,9 +2,11 @@ package com.gitu.expense_tracker.security;
 
 import tools.jackson.databind.ObjectMapper;
 import com.gitu.expense_tracker.exception.ApiError;
+import com.gitu.expense_tracker.repository.UserRepository;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -30,7 +32,8 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
-                                                   JwtAuthenticationFilter jwtAuthenticationFilter) throws Exception {
+                                                   JwtService jwtService,
+                                                   UserRepository userRepository) throws Exception {
         http
                 .csrf(csrf -> csrf.disable())
                 .cors(cors -> {})
@@ -41,12 +44,16 @@ public class SecurityConfig {
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/api/auth/**", "/api/health", "/error").permitAll()
                         .anyRequest().authenticated())
-                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(new JwtAuthenticationFilter(jwtService, userRepository),
+                        UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
 
     private AuthenticationEntryPoint apiErrorEntryPoint(HttpStatus status, String message) {
-        return (request, response, exception) -> writeError(response, status, message, request.getRequestURI());
+        return (request, response, exception) -> {
+            response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
+            writeError(response, status, message, request.getRequestURI());
+        };
     }
 
     private AccessDeniedHandler apiErrorAccessDeniedHandler() {

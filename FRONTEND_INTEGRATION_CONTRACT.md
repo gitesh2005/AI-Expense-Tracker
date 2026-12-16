@@ -1,6 +1,6 @@
 # Frontend integration contract
 
-This contract describes the backend through Phase 2 and was cross-checked against the completed frontend security documentation. The backend base URL is `https://ai-expense-tracker-ow9p.onrender.com`. The frontend production origin is `https://ai-expense-tracker-frontend.netlify.app`. Hosted behavior and full browser integration remain release gates.
+This contract describes the backend candidate through Phase 3 and was cross-checked against the completed frontend security documentation. The backend base URL is `https://ai-expense-tracker-ow9p.onrender.com`. The frontend production origin is `https://ai-expense-tracker-frontend.netlify.app`. Hosted behavior and full browser integration remain release gates.
 
 ## API
 
@@ -26,7 +26,11 @@ An expense contains `id`, `description`, `amount` (JSON number), `category`, and
 
 Phase 2 retains the login and registration payloads, success shapes, legacy BCrypt verification, and duplicate-registration response. The existing frontend handles the 400, 401 and 409 statuses. The 72-byte rule can reject multibyte passwords before the frontend's character limit. No frontend change is required to handle this response. Render and browser verification remain pending for the candidate.
 
-Send `Authorization: Bearer <token>` only to the backend origin. The default expiration is 3,600 seconds and is deployment configurable. The server checks signature, expiry and account identity. There is no refresh, cookie, server-side logout or revocation API. Preserve the frontend behavior of clearing the browser session on an authenticated 401 and requiring sign-in again.
+Send `Authorization: Bearer <token>` only to the backend origin. The default expiration is 3,600 seconds with a configured range of 1–86,400 seconds. Phase 3 requires `iss`, `aud`, `sub`, `iat` and `exp`. The API still returns `user.email` in login and registration responses, and the frontend already reads it there. The JWT keeps `exp` as a numeric claim for the frontend session timer.
+
+On candidate rollout, pre-Phase-3 tokens receive a protected-route 401 because they lack the required claims. The existing frontend clears the session and prompts for sign-in. A rollback to the old parser also requires a fresh sign-in for newly issued tokens. Treat the cutover as a planned session reset and avoid serving the old and new versions in parallel for an extended period.
+
+The backend checks signature, token lifetime, application audience and issuer, and current account existence. Protected-route 401 responses retain the JSON envelope and add `WWW-Authenticate: Bearer`. There is no refresh, cookie, server-side logout or per-token revocation API. A copied valid token can be replayed until its expiry, account removal or signing-key rotation.
 
 The configured CORS origin list defaults to the production Netlify origin and `http://localhost:5173`. Allowed methods are GET, POST, PUT, DELETE and OPTIONS under `/api/**`. The source permits request headers including Authorization and Content-Type and does not configure credentialed CORS. Production and every approved preview origin need separate verification. Future limiter work must expose `Retry-After` to approved cross-origin browser clients.
 
