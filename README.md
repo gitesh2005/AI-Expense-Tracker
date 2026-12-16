@@ -38,6 +38,8 @@ inactivity can take 30–60 seconds while it wakes up.
 The API listens on `http://localhost:8080` by default. `GET /api/health` is a
 public health check; all expense endpoints require a JWT returned by
 `POST /api/auth/register` or `POST /api/auth/login`.
+Use a MongoDB replica set for archive-and-clear, including when testing that
+operation locally. Other workflows can still use a local standalone MongoDB.
 
 ### Render and MongoDB Atlas
 

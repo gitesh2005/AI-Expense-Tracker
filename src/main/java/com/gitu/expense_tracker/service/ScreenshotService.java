@@ -1,6 +1,7 @@
 package com.gitu.expense_tracker.service;
 
-import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.json.JsonMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
@@ -21,6 +22,10 @@ import java.util.Set;
 public class ScreenshotService {
 
     private static final long MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+    private static final JsonMapper RECEIPT_JSON = JsonMapper.builder()
+            .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
+            .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+            .build();
 
     @Autowired
     private RestTemplate restTemplate;
@@ -103,20 +108,16 @@ public class ScreenshotService {
             List<?> choices = (List<?>) response.get("choices");
             Map<?, ?> firstChoice = (Map<?, ?>) choices.get(0);
             Map<?, ?> messageObj = (Map<?, ?>) firstChoice.get("message");
-            String content = messageObj.get("content").toString();
-
-            ObjectMapper mapper = new ObjectMapper();
-            Map<String, Object> parsed = mapper.readValue(content, Map.class);
-
-            Map<String, String> result = new HashMap<>();
-            Object description = parsed.get("description");
-            Object amount = parsed.get("amount");
-            if (description == null || amount == null) {
-                throw new IllegalArgumentException("AI response is missing expense fields");
+            if (!(messageObj.get("content") instanceof String content) || content.length() > 4096) {
+                throw new IllegalArgumentException("Invalid receipt response");
             }
-            result.put("description", description.toString());
-            result.put("amount", amount.toString());
-            return result;
+            Map<?, ?> parsed = RECEIPT_JSON.readValue(content, Map.class);
+            Object amount = parsed.get("amount");
+            if (!(parsed.get("description") instanceof String description)
+                    || !(amount instanceof Number || amount instanceof String)) {
+                throw new IllegalArgumentException("Invalid receipt expense fields");
+            }
+            return Map.of("description", description, "amount", amount.toString());
 
         } catch (Exception e) {
             throw new RuntimeException("Could not extract expense details clearly. Try a different screenshot.");

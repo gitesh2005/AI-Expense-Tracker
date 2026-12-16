@@ -20,6 +20,14 @@ public class CategoryService {
     private static final Set<String> ALLOWED_CATEGORIES = Set.of(
             "Food", "Travel", "Shopping", "Bills", "Entertainment", "Health", "Other");
 
+    public static String normalizeCategory(String category) {
+        if (category == null) {
+            return "Other";
+        }
+        return ALLOWED_CATEGORIES.stream().filter(value -> value.equalsIgnoreCase(category.trim()))
+                .findFirst().orElse("Other");
+    }
+
     @Autowired
     private RestTemplate restTemplate;
 

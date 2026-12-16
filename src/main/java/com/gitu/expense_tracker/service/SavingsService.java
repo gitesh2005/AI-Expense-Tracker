@@ -8,6 +8,7 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 
+import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,12 +28,12 @@ public class SavingsService {
     @Value("${groq.model}")
     private String model;
 
-    public String getSavingsSuggestion(Map<String, Double> categoryTotals) {
+    public String getSavingsSuggestion(Map<String, BigDecimal> categoryTotals) {
 
         StringBuilder dataText = new StringBuilder();
 
-        for (Map.Entry<String, Double> entry : categoryTotals.entrySet()) {
-            dataText.append("- ").append(entry.getKey()).append(": ₹").append(entry.getValue()).append("\n");
+        for (Map.Entry<String, BigDecimal> entry : categoryTotals.entrySet()) {
+            dataText.append("- ").append(entry.getKey()).append(": ₹").append(entry.getValue().toPlainString()).append("\n");
         }
 
         String prompt = "Here is a breakdown of someone's monthly spending by category:\n\n" +

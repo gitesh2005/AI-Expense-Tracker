@@ -12,6 +12,7 @@ import com.gitu.expense_tracker.service.SavingsService;
 import com.gitu.expense_tracker.service.ScreenshotService;
 import jakarta.servlet.Filter;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.apache.poi.ss.usermodel.CellType;
 import org.bson.Document;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,6 +42,9 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -102,7 +106,8 @@ class ExpenseAuthorizationTest {
     static void isolatedMongo(DynamicPropertyRegistry properties) {
         int port = Integer.parseInt(System.getenv("AUTHORIZATION_TEST_MONGO_PORT"));
         properties.add("spring.mongodb.uri", () -> "mongodb://127.0.0.1:" + port + "/" + DATABASE
-                + "?serverSelectionTimeoutMS=2000&connectTimeoutMS=2000");
+                + "?replicaSet=expense-test&appName=expense-integrity-test"
+                + "&serverSelectionTimeoutMS=2000&connectTimeoutMS=2000");
         properties.add("spring.data.mongodb.auto-index-creation", () -> true);
     }
 
@@ -206,16 +211,18 @@ class ExpenseAuthorizationTest {
 
     @Test
     void insightsReceiveOnlyTheSignedInAccountsTotals() throws Exception {
-        when(savingsService.getSavingsSuggestion(Map.of("Food", 10.0))).thenReturn("First account insight");
-        when(savingsService.getSavingsSuggestion(Map.of("Travel", 25.0))).thenReturn("Second account insight");
+        when(savingsService.getSavingsSuggestion(Map.of("Food", new BigDecimal("10.00"))))
+                .thenReturn("First account insight");
+        when(savingsService.getSavingsSuggestion(Map.of("Travel", new BigDecimal("25.00"))))
+                .thenReturn("Second account insight");
         mvc.perform(get(EXPENSES + "/insights").header(HttpHeaders.AUTHORIZATION, bearer(first)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.suggestion").value("First account insight"));
         mvc.perform(get(EXPENSES + "/insights").header(HttpHeaders.AUTHORIZATION, bearer(second)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.suggestion").value("Second account insight"));
-        verify(savingsService).getSavingsSuggestion(Map.of("Food", 10.0));
-        verify(savingsService).getSavingsSuggestion(Map.of("Travel", 25.0));
+        verify(savingsService).getSavingsSuggestion(Map.of("Food", new BigDecimal("10.00")));
+        verify(savingsService).getSavingsSuggestion(Map.of("Travel", new BigDecimal("25.00")));
     }
 
     @Test
@@ -316,6 +323,132 @@ class ExpenseAuthorizationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].totalAmount").value(35.0));
         assertTrue(expenses.existsById(secondExpense.getId()));
+    }
+
+    @Test
+    void rejectsOversizedJsonAndInvalidReceiptAmountWithoutSaving() throws Exception {
+        byte[] body = json.writeValueAsBytes(Map.of("description", "x".repeat(17 * 1024), "amount", 1));
+        mvc.perform(post(EXPENSES).header(HttpHeaders.AUTHORIZATION, bearer(first))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isPayloadTooLarge())
+                .andExpect(jsonPath("$.message").value("Request body exceeds the 16 KiB limit"));
+        when(screenshotService.extractExpenseFromImage(any(MultipartFile.class)))
+                .thenReturn(Map.of("description", "Receipt fixture", "amount", "10000000000"));
+        var image = new MockMultipartFile("image", "fixture.png", "image/png", new byte[] {1});
+        mvc.perform(multipart(EXPENSES + "/from-screenshot").file(image).file(image)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(first)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Upload exactly one receipt image"));
+        mvc.perform(multipart(EXPENSES + "/from-screenshot").file(image)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(first)))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get(EXPENSES).header(HttpHeaders.AUTHORIZATION, bearer(first)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
+    void matchingIdempotencyKeyReturnsOneExpenseDuringConcurrentRetries() throws Exception {
+        var bothCreating = new CyclicBarrier(2);
+        when(categoryService.categorize("Retry fixture")).thenAnswer(call -> {
+            bothCreating.await(10, TimeUnit.SECONDS);
+            return "Food";
+        });
+        String body = "{\"description\":\"Retry fixture\",\"amount\":1.10,\"expenseDate\":\"2024-02-29\"}";
+        String key = "fixture-request";
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var firstCall = executor.submit(() -> createKeyed(first, key, body));
+            var secondCall = executor.submit(() -> createKeyed(first, key, body));
+            assertEquals(firstCall.get(15, TimeUnit.SECONDS), secondCall.get(15, TimeUnit.SECONDS));
+        }
+        mvc.perform(get(EXPENSES).header(HttpHeaders.AUTHORIZATION, bearer(first)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
+        mvc.perform(post(EXPENSES).header(HttpHeaders.AUTHORIZATION, bearer(first)).header("Idempotency-Key", key)
+                        .contentType(MediaType.APPLICATION_JSON).content(body.replace("1.10", "2.10")))
+                .andExpect(status().isConflict());
+        createKeyed(second, key, body.replace("Retry fixture", "Second account"));
+        mvc.perform(get(EXPENSES).header(HttpHeaders.AUTHORIZATION, bearer(second)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "AUTHORIZATION_TEST_MONGO_FAILPOINTS", matches = "true")
+    void archiveInsertRollsBackIfDeletingExpensesFails() throws Exception {
+        var admin = mongo.getMongoDatabase("admin");
+        try {
+            admin.runCommand(new Document("configureFailPoint", "failCommand")
+                    .append("mode", new Document("times", 1))
+                    .append("data", new Document("failCommands", List.of("delete"))
+                            .append("appName", "expense-integrity-test").append("errorCode", 2)));
+            mvc.perform(delete(EXPENSES).header(HttpHeaders.AUTHORIZATION, bearer(first)))
+                    .andExpect(status().isInternalServerError())
+                    .andExpect(jsonPath("$.message").value("An unexpected error occurred"));
+        } finally {
+            admin.runCommand(new Document("configureFailPoint", "failCommand").append("mode", "off"));
+        }
+        assertTrue(expenses.existsById(firstExpense.getId()));
+        mvc.perform(get(EXPENSES + "/archives").header(HttpHeaders.AUTHORIZATION, bearer(first)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mvc.perform(delete(EXPENSES).header(HttpHeaders.AUTHORIZATION, bearer(first)))
+                    .andExpect(status().isOk());
+        }
+        assertFalse(expenses.existsById(firstExpense.getId()));
+        mvc.perform(get(EXPENSES + "/archives").header(HttpHeaders.AUTHORIZATION, bearer(first)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "AUTHORIZATION_TEST_MONGO_FAILPOINTS", matches = "true")
+    void archiveSnapshotKeepsExpensesCreatedWhileClosing() throws Exception {
+        var admin = mongo.getMongoDatabase("admin");
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            Document enabled = admin.runCommand(new Document("configureFailPoint", "failCommand")
+                    .append("mode", "alwaysOn")
+                    .append("data", new Document("failCommands", List.of("delete"))
+                            .append("appName", "expense-integrity-test")
+                            .append("blockConnection", true).append("blockTimeMS", 2000)));
+            try {
+                var close = executor.submit(() -> mvc.perform(delete(EXPENSES)
+                                .header(HttpHeaders.AUTHORIZATION, bearer(first)))
+                        .andExpect(status().isOk()));
+                long targetCount = ((Number) enabled.get("count")).longValue() + 1;
+                admin.runCommand(new Document("waitForFailPoint", "failCommand")
+                        .append("timesEntered", targetCount).append("maxTimeMS", 5000));
+                Expense later = expense(first, "Added after snapshot", "Other", "3.00");
+                close.get(10, TimeUnit.SECONDS);
+
+                assertFalse(expenses.existsById(firstExpense.getId()));
+                assertTrue(expenses.existsById(later.getId()));
+                mvc.perform(get(EXPENSES + "/archives").header(HttpHeaders.AUTHORIZATION, bearer(first)))
+                        .andExpect(status().isOk()).andExpect(jsonPath("$[0].totalAmount").value(10.0));
+            } finally {
+                admin.runCommand(new Document("configureFailPoint", "failCommand").append("mode", "off"));
+            }
+        }
+    }
+
+    @Test
+    void xlsxPreservesHistoricalAmountsBeyondExcelNumericPrecision() throws Exception {
+        Expense legacy = expense(first, "Historical expense", "Other", "123456789012345.67");
+        byte[] bytes = mvc.perform(get(EXPENSES + "/export").header(HttpHeaders.AUTHORIZATION, bearer(first)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        try (var workbook = new XSSFWorkbook(new ByteArrayInputStream(bytes))) {
+            var sheet = workbook.getSheet("Expenses");
+            var historicalRow = sheet.getRow(1);
+            assertEquals(legacy.getId(), historicalRow.getCell(0).getStringCellValue());
+            assertEquals(CellType.STRING, historicalRow.getCell(3).getCellType());
+            assertEquals("123456789012345.67", historicalRow.getCell(3).getStringCellValue());
+            assertEquals("123456789012355.67", sheet.getRow(sheet.getLastRowNum()).getCell(3).getStringCellValue());
+        }
+    }
+
+    private String createKeyed(User owner, String key, String body) throws Exception {
+        byte[] response = mvc.perform(post(EXPENSES).header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                        .header("Idempotency-Key", key).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.createRequestKey").doesNotExist())
+                .andReturn().getResponse().getContentAsByteArray();
+        return json.readTree(response).get("id").asText();
     }
 
     private void assertIndexKeys(String collection, String name, String dateField) {

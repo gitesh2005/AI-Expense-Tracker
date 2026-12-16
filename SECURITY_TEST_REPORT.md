@@ -82,3 +82,18 @@ Ran `mvnw.cmd -o -B -ntp -Dmaven.repo.local=<isolated-cache> clean verify` from 
 | **Total** | **41** | **0** | **0** |
 
 Driver-setting tests cover remote credentials and TLS, hostname validation, loopback compatibility, and startup validation using Boot's effective settings. The disposable database tests cover the existing authorization scenarios, path and offset limits, an installed unique email index with duplicate insert rejection, both index key orders and hinted query plans without a blocking sort, and account archive traversal across multiple slices. The cloud checks read Atlas metadata only. Production authentication, exact Render outbound CIDRs, restricted connectivity and the isolated restore drill remain pending. Gitleaks was run on the source and staged changes with redaction enabled.
+
+## Phase 6 — API input validation and financial integrity
+
+Ran `mvnw.cmd -o -B -ntp -Dmaven.repo.local=<isolated-cache> clean verify` on Java 21 with a synthetic signing key and disposable MongoDB 8.0.40. The database was a single-node replica set named `expense-test`, bound only to loopback, and the application used generated fixture databases. The harness stopped its MongoDB process afterward. A first pass succeeded with 47 tests. The final clean run passed 50 tests and built the repackaged JAR.
+
+| Suites | Passed | Failed or errored | Skipped |
+| --- | ---: | ---: | ---: |
+| Existing suites outside the expanded database-backed suite | 30 | 0 | 0 |
+| ExpenseAuthorizationTest | 16 | 0 | 0 |
+| ExpenseInputTest | 4 | 0 | 0 |
+| **Total** | **50** | **0** | **0** |
+
+The tests cover decimal and calendar boundaries, malformed JSON field types, oversized bodies, duplicate receipt parts, oversized receipt amounts, concurrent key replay and account scoping, archive rollback, snapshot behavior under a concurrent insert, and exact spreadsheet output. Transaction fault injection was explicitly enabled via `AUTHORIZATION_TEST_MONGO_FAILPOINTS=true` only on the disposable replica set. For local reruns, use `AUTHORIZATION_TEST_MONGO_PORT` with a loopback listener on the `expense-test` replica set. Only enable fault injection when the test-only server was started with `enableTestCommands`.
+
+No live Atlas writes or production deployments were tested. Provider responses were stubbed in the HTTP database suite. Hosted connectivity, receipt-image decoding, existing data review and frontend use of the optional retry header remain separate. Gitleaks source and staged scans used redaction.

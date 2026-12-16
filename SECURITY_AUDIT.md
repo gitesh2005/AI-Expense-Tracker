@@ -82,3 +82,14 @@ The API's public routes are now method-specific. Account lists and derived outpu
 | BE-08 | Medium, PARTIALLY FIXED | Public list offsets are bounded, expense and archive reads use slices and a per-query execution limit, and IDs match the frontend path allowlist. Typed repository and Criteria inputs remain literal values. Bulk archive, insight and export operations still traverse the account's full history. Full-work limits, transactionality (BE-05), and create-idempotency are separate Phase 6/7 work. |
 
 The [deployment runbook](DEPLOYMENT_SECURITY.md) records the Atlas evidence, staged CIDR restriction and rollback, legacy accounts, index rollout, and backup and recovery. No changes were applied to Atlas or Render.
+
+## Phase 6 remediation
+
+| ID | Status | Evidence and remaining work |
+| --- | --- | --- |
+| BE-05 | FIXED LOCALLY | Archive creation and owner-scoped deletion share a MongoDB snapshot transaction and majority commit. The previous split write is removed. Verify staging replica-set behavior and rollout before production. |
+| BE-07 | PARTIALLY FIXED | Manual and receipt amounts share a positive, bounded decimal rule. Manual dates accept strict calendar strings, and financial aggregations use decimal arithmetic. Receipt review before save and file content validation remain separate work. |
+| BE-17 | PARTIALLY FIXED | Manual creates can use an account-scoped key backed by an additive partial unique index. The backend does not deduplicate requests lacking a key or retain keys after deletion. The frontend has no key integration and receipt retries still lack server-side idempotency. |
+| BE-08 | PARTIALLY FIXED | JSON bodies are capped, and expense totals avoid binary conversion until the XLSX boundary. Values beyond Excel's safe numerical precision use exact text cells. A total-work cap for large account operations is still pending. |
+
+Incorrect JSON field types and malformed input receive safe 400 responses. Oversized JSON receives 413. Existing historical values are read without rewriting or rounding records. Values outside the aggregation safety bounds return a generic error instead of creating an incomplete archive.

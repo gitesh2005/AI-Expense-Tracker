@@ -1,6 +1,6 @@
 # Frontend integration contract
 
-This contract describes the backend candidate through Phase 5 and was cross-checked against the completed frontend security documentation. The backend base URL is `https://ai-expense-tracker-ow9p.onrender.com`. The frontend production origin is `https://ai-expense-tracker-frontend.netlify.app`. Hosted behavior and full browser integration remain release gates.
+This contract describes the backend candidate through Phase 6 and was cross-checked against the completed frontend security documentation. The backend base URL is `https://ai-expense-tracker-ow9p.onrender.com`. The frontend production origin is `https://ai-expense-tracker-frontend.netlify.app`. Hosted behavior and full browser integration remain release gates.
 
 ## API
 
@@ -10,10 +10,10 @@ This contract describes the backend candidate through Phase 5 and was cross-chec
 | `POST /api/auth/register` | Public JSON `{email,password}`. Valid email, at most 254 characters. Password minimum is eight Java string characters and the BCrypt input limit is 72 UTF-8 bytes. | 201, `{token,user:{id,email}}`. Invalid input returns 400 and duplicate email returns 409. |
 | `POST /api/auth/login` | Public JSON `{email,password}`. Both fields required. Email limited to 254 characters and password to 72 UTF-8 bytes. | 200, same auth response as registration. Invalid credentials and unsupported password encoding return the same 401. |
 | `GET /api/expenses` | Bearer, optional `page` and `size` | 200, array of expense objects, default page 0 and size 1,000. |
-| `POST /api/expenses` | Bearer, JSON `{description,amount,expenseDate?}`. Description 1–200 characters, amount at least 0.01 with at most 10 integer and two fractional digits. Optional date is ISO calendar date and defaults to server today. | 200, saved expense. Category is selected server-side. |
+| `POST /api/expenses` | Bearer, JSON `{description,amount,expenseDate?}`. Description 1–200 characters, amount a plain positive JSON decimal with at most 10 integer and two fractional digits, optional strict `YYYY-MM-DD` date defaults to server today. | 200, saved expense. Category is selected server-side. An optional `Idempotency-Key` enables a safe manual-create retry. |
 | `PUT /api/expenses/{id}/category` | Bearer, JSON `{category}` | 200, updated expense. The server updates only the category on a record matching both ID and signed-in owner, and returns 404 on a miss. |
 | `DELETE /api/expenses/{id}` | Bearer, no body | 200, empty body. Controller does not report an owner-scoped miss. |
-| `DELETE /api/expenses` | Bearer, no body | 200, empty body. When expenses exist, server saves a summary before deleting current owner expenses. |
+| `DELETE /api/expenses` | Bearer, no body | 200, empty body. When expenses exist, the owner-scoped summary and deletion commit in one MongoDB transaction. |
 | `GET /api/expenses/archives` | Bearer, optional `page` and `size` | 200, array with `id`, `monthLabel`, `totalAmount`, `categoryBreakdown` (JSON serialized as a string), and `archivedDate`. The candidate omits the unused persistence field `ownerId`. |
 | `DELETE /api/expenses/archives/{id}` | Bearer, no body | 200, empty body. Controller does not report an owner-scoped miss. |
 | `GET /api/expenses/insights` | Bearer | 200, `{suggestion}`, text only. |
@@ -23,6 +23,8 @@ This contract describes the backend candidate through Phase 5 and was cross-chec
 An expense contains `id`, `description`, `amount` (JSON number), `category`, and `expenseDate` (ISO date). Current categories are Food, Travel, Shopping, Bills, Entertainment, Health and Other. Page numbers are nonnegative and size ranges from 1 to 1,000. The starting offset `page × size` cannot exceed 100,000. IDs accept normal MongoDB ObjectIds and safe legacy strings matching the frontend's 1–128 character ASCII alphanumeric, underscore and hyphen rule. Invalid IDs and pagination bounds return 400. Existing default lists and array shapes are preserved.
 
 Single expense and archive deletions remain idempotent. They return the same empty 200 for absent records and records owned by another account. Lists, insights, exports, and archive-and-clear always use the owner from the verified bearer session. Owner or resource IDs supplied in create bodies do not control ownership or server-issued IDs. The frontend filters and searches the account records it has already loaded. This candidate has no standalone search, admin or profile API.
+
+Manual-create callers can send one opaque `Idempotency-Key` of 1–128 letters, digits, hyphens or underscores. Within an account, the same key and equivalent validated payload return the stored expense while that expense exists. A different payload under the same key returns 409. The existing frontend does not send this header, so its request and success formats are unchanged. Receipts still use the existing single-save route without persisted keys. Positive amounts remain required for new records, with no new currency or refund field.
 
 ## Authentication, CORS and errors
 
@@ -36,7 +38,7 @@ The backend checks signature, token lifetime, application audience and issuer, a
 
 The configured CORS origin list defaults to the production Netlify origin and `http://localhost:5173`. Allowed methods are GET, POST, PUT, DELETE and OPTIONS under `/api/**`. The source permits request headers including Authorization and Content-Type and does not configure credentialed CORS. Production and every approved preview origin need separate verification. Future limiter work must expose `Retry-After` to approved cross-origin browser clients.
 
-The application error envelope uses `timestamp`, `status`, `error`, `message`, `path`, and `fieldErrors`. Application-produced 400 means invalid input, 401 invalid credentials or missing/invalid session, 403 forbidden, 404 unavailable resource, 409 conflict, 413 upload too large, and 415 unsupported HTTP request media type. Currently, an unsupported declared image MIME within otherwise valid multipart can return 400. The application has no verified limiter emitting 429 at this baseline. Future 429 should be accompanied by a browser-readable `Retry-After`. Treat hosting errors and upstream failures as potentially non-JSON. The frontend should keep safe local messages for all failure cases.
+The application error envelope uses `timestamp`, `status`, `error`, `message`, `path`, and `fieldErrors`. Application-produced 400 means invalid input, 401 invalid credentials or missing/invalid session, 403 forbidden, 404 unavailable resource, 409 conflict, 413 oversized request body, and 415 unsupported HTTP request media type. JSON requests have a 16 KiB cap. An unsupported declared image MIME within otherwise valid multipart can return 400. The application has no verified limiter emitting 429 at this baseline. Future 429 should be accompanied by a browser-readable `Retry-After`. Treat hosting errors and upstream failures as potentially non-JSON. The frontend should keep safe local messages for all failure cases.
 
 ## Receipt and release compatibility
 
