@@ -22,6 +22,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.mongodb.MongoDatabaseFactory;
 import org.springframework.http.HttpHeaders;
@@ -38,6 +39,12 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.io.ByteArrayInputStream;
 import java.math.BigDecimal;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -53,6 +60,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -62,7 +70,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "server.address=127.0.0.1")
 @EnabledIfEnvironmentVariable(named = "AUTHORIZATION_TEST_MONGO_PORT", matches = "[0-9]{1,5}")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class ExpenseAuthorizationTest {
@@ -87,6 +95,8 @@ class ExpenseAuthorizationTest {
     private MongoDatabaseFactory mongo;
     @Autowired
     private ObjectMapper json;
+    @LocalServerPort
+    private int port;
     @MockitoBean
     private CategoryService categoryService;
     @MockitoBean
@@ -323,6 +333,41 @@ class ExpenseAuthorizationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].totalAmount").value(35.0));
         assertTrue(expenses.existsById(secondExpense.getId()));
+    }
+
+    @Test
+    void rejectsAnonymousReceiptsAndExtraFileFieldsBeforeCallingTheService() throws Exception {
+        var image = new MockMultipartFile("image", "fixture.png", "image/png", new byte[] {1});
+        var extra = new MockMultipartFile("extra", "fixture.png", "image/png", new byte[] {1});
+        mvc.perform(multipart(EXPENSES + "/from-screenshot").file(image))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(multipart(EXPENSES + "/from-screenshot").file(image).file(extra)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(first)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Upload exactly one receipt image"));
+        verifyNoInteractions(screenshotService);
+    }
+
+    @Test
+    void servletEnforcesMultipartRequestCapBeforeCallingTheService() throws Exception {
+        var header = ("--fixture\r\nContent-Disposition: form-data; name=\"image\"; filename=\"test.png\"\r\n"
+                + "Content-Type: image/png\r\n\r\n").getBytes(StandardCharsets.US_ASCII);
+        var footer = "\r\n--fixture--\r\n".getBytes(StandardCharsets.US_ASCII);
+        // The file meets the file-size limit while its multipart envelope exceeds the request limit.
+        var body = HttpRequest.BodyPublishers.concat(HttpRequest.BodyPublishers.ofByteArray(header),
+                HttpRequest.BodyPublishers.ofByteArray(new byte[5 * 1024 * 1024]),
+                HttpRequest.BodyPublishers.ofByteArray(footer));
+        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + EXPENSES + "/from-screenshot"))
+                .timeout(Duration.ofSeconds(10))
+                .header(HttpHeaders.AUTHORIZATION, bearer(first))
+                .header(HttpHeaders.CONTENT_TYPE, "multipart/form-data; boundary=fixture")
+                .POST(body).build();
+        try (var http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build()) {
+            var response = http.send(request, HttpResponse.BodyHandlers.ofString());
+            assertEquals(413, response.statusCode());
+            assertEquals("Uploaded file exceeds the 5 MB limit", json.readTree(response.body()).path("message").asText());
+        }
+        verifyNoInteractions(screenshotService);
     }
 
     @Test

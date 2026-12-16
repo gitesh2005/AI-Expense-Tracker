@@ -151,7 +151,7 @@ class GroqSecurityTest {
     }
 
     private MockMultipartFile image() {
-        return new MockMultipartFile("image", "receipt.png", "image/png", new byte[] {1});
+        return new MockMultipartFile("image", "receipt.webp", "image/webp", ReceiptImageTest.WEBP);
     }
 
     private byte[] completion(String content) {

@@ -1,6 +1,6 @@
 # Frontend integration contract
 
-This contract describes the backend candidate through Phase 9 and was cross-checked against the completed frontend security documentation. The backend base URL is `https://ai-expense-tracker-ow9p.onrender.com`. The frontend production origin is `https://ai-expense-tracker-frontend.netlify.app`. Hosted behavior and full browser integration remain release gates.
+This contract describes the backend candidate through Phase 10 and reflects the completed frontend security documentation. The backend base URL is `https://ai-expense-tracker-ow9p.onrender.com`. The frontend production origin is `https://ai-expense-tracker-frontend.netlify.app`. Hosted behavior and full browser integration remain release gates.
 
 ## API
 
@@ -17,7 +17,7 @@ This contract describes the backend candidate through Phase 9 and was cross-chec
 | `GET /api/expenses/archives` | Bearer, optional `page` and `size` | 200, array with `id`, `monthLabel`, `totalAmount`, `categoryBreakdown` (JSON serialized as a string), and `archivedDate`. The candidate omits the unused persistence field `ownerId`. |
 | `DELETE /api/expenses/archives/{id}` | Bearer, no body | 200, empty body. Controller does not report an owner-scoped miss. |
 | `GET /api/expenses/insights` | Bearer | 200, `{suggestion}`, text only. |
-| `POST /api/expenses/from-screenshot` | Bearer, multipart field `image`, exactly one file expected by client | 200, saved expense. This operation already persists a record. |
+| `POST /api/expenses/from-screenshot` | Bearer, exactly one multipart file under `image` | 200, saved expense. This operation already persists a record. |
 | `GET /api/expenses/export` | Bearer | 200, XLSX attachment named `expenses.xlsx`. |
 
 An expense contains `id`, `description`, `amount` (JSON number), `category`, and `expenseDate` (ISO date). Current categories are Food, Travel, Shopping, Bills, Entertainment, Health and Other. Page numbers are nonnegative and size ranges from 1 to 1,000. The starting offset `page × size` cannot exceed 100,000. IDs accept normal MongoDB ObjectIds and safe legacy strings matching the frontend's 1–128 character ASCII alphanumeric, underscore and hyphen rule. Invalid IDs and pagination bounds return 400. Existing default lists and array shapes are preserved.
@@ -44,7 +44,9 @@ The application error envelope uses `timestamp`, `status`, `error`, `message`, `
 
 ## Receipt and release compatibility
 
-The backend currently recognizes declared PNG, JPEG, and WebP MIME types, rejects empty files, and configures 5 MB limits for both the file and full multipart request. The frontend subtracts multipart overhead from its upload cap and applies 8,192 pixels per side and 24 megapixels as client safeguards. Backend content and dimension verification remain Phase 10 work. Receipt extraction accepts only a bounded description and positive decimal amount from the provider. Owner and date are server-selected, and receipt categories are assigned locally. Provider unavailability returns a safe 503, and invalid extraction returns 400. Manual category and savings advice fall back safely when Groq is unavailable.
+The backend validates still PNG, JPEG, and WebP. The declared MIME and encoded image must agree. Empty, malformed, animated, and unsupported images receive a safe 400. The file and entire multipart request have separate 5 MiB limits. The frontend's 4 KiB allowance for multipart overhead still applies. Both applications enforce 8,192 pixels per side and 24 million input pixels. A size violation can return 413. A transport may close early while discarding an oversized body, so the existing client network error handling remains useful. When local receipt processing is busy, the API may return 429 with `Retry-After`.
+
+The server sends a freshly encoded JPEG to Groq and may subsample images above 6 million pixels. EXIF-driven orientation is discarded along with other source metadata, so upload receipts with upright pixels. Receipt extraction accepts a bounded description and positive decimal amount. Owner and date are server-selected, and receipt categories are assigned locally. Provider unavailability returns a safe 503, and invalid extraction returns 400. Manual category and savings advice fall back safely when Groq is unavailable.
 
 The existing authenticated receipt upload still saves one expense and returns the documented expense shape. Preview before persistence requires a separately approved frontend and backend transition. Keep the UI clear that the current preview opens after the save.
 

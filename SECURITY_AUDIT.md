@@ -88,7 +88,7 @@ The [deployment runbook](DEPLOYMENT_SECURITY.md) records the Atlas evidence, sta
 | ID | Status | Evidence and remaining work |
 | --- | --- | --- |
 | BE-05 | FIXED LOCALLY | Archive creation and owner-scoped deletion share a MongoDB snapshot transaction and majority commit. The previous split write is removed. Verify staging replica-set behavior and rollout before production. |
-| BE-07 | PARTIALLY FIXED | Manual and receipt amounts share a positive, bounded decimal rule. Manual dates accept strict calendar strings, and financial aggregations use decimal arithmetic. Receipt review before save and file content validation remain separate work. |
+| BE-07 | PARTIALLY FIXED | Manual and receipt amounts share a positive, bounded decimal rule. Manual dates accept strict calendar strings, and financial aggregations use decimal arithmetic. Receipt review before save remains separate work. |
 | BE-17 | PARTIALLY FIXED | Manual creates can use an account-scoped key backed by an additive partial unique index. The backend does not deduplicate requests lacking a key or retain keys after deletion. The frontend has no key integration and receipt retries still lack server-side idempotency. |
 | BE-08 | PARTIALLY FIXED | JSON bodies are capped, and expense totals avoid binary conversion until the XLSX boundary. Values beyond Excel's safe numerical precision use exact text cells. A total-work cap for large account operations is still pending. |
 
@@ -119,3 +119,11 @@ The [deployment runbook](DEPLOYMENT_SECURITY.md#application-rate-limits--phase-7
 | BE-06 | OPEN | Actual receipt file signature, dimensions, image safety and metadata need Phase 10 verification. |
 
 Manual categorization treats the description as data and masks common identifiers before sending it. AI suggestions stay advisory. The existing receipt flow cannot provide a pre-save review without a coordinated API and frontend change. [Frontend contract](FRONTEND_INTEGRATION_CONTRACT.md#receipt-and-release-compatibility)
+
+## Phase 10 remediation
+
+| ID | Severity | Status | Evidence and remaining work |
+| --- | --- | --- | --- |
+| BE-06 | High | FIXED LOCALLY | `service/ReceiptImage.java` validates file length, declared MIME, container and still-image content. It checks dimensions before pixel decoding and permits one normalization at a time per instance. `controller/ExpenseController.java` enforces one uploaded file under `image`. `service/ScreenshotService.java` forwards normalized JPEG pixels only. Tests cover supported images, harmless disguised input, truncated and oversized images, authorization, and metadata removal. Hosted memory and OCR behavior remain release checks. |
+
+Incoming filenames are ignored by application code. Servlet-managed multipart files use the request lifecycle, and ImageIO uses memory streams. Uploaded binaries and source metadata are excluded from expense documents and application logs. Visible receipt content remains in scope for Groq processing. Keep the WebP decoder and Java runtime patched. [OWASP file-upload guidance](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html) · [WebP container specification](https://developers.google.com/speed/webp/docs/riff_container)

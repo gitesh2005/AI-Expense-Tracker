@@ -33,6 +33,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.multipart.MultipartHttpServletRequest;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -145,10 +146,10 @@ public class ExpenseController {
     }
 
     @PostMapping(path = "/from-screenshot", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ExpenseResponse addFromScreenshot(@RequestPart("image") List<MultipartFile> images,
-                                             @AuthenticationPrincipal UserPrincipal principal) throws IOException {
-
-        if (images.size() != 1) {
+    public ExpenseResponse addFromScreenshot(MultipartHttpServletRequest upload,
+                                             @AuthenticationPrincipal UserPrincipal principal) {
+        List<MultipartFile> images = upload.getFiles("image");
+        if (images.size() != 1 || upload.getMultiFileMap().size() != 1) {
             throw new IllegalArgumentException("Upload exactly one receipt image");
         }
         Map<String, String> extracted = screenshotService.extractExpenseFromImage(images.getFirst());

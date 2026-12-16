@@ -12,17 +12,13 @@ import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.annotation.JsonDeserialize;
 import tools.jackson.databind.json.JsonMapper;
 
-import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.Base64;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 
 @Service
 public class ScreenshotService {
-    private static final long MAX_IMAGE_BYTES = 5 * 1024 * 1024;
     private static final JsonMapper RECEIPT_JSON = JsonMapper.builder()
             .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
             .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
@@ -36,32 +32,12 @@ public class ScreenshotService {
         this.model = model;
     }
 
-    public Map<String, String> extractExpenseFromImage(MultipartFile imageFile) throws IOException {
-        if (imageFile == null || imageFile.isEmpty()) {
-            throw new IllegalArgumentException("Image is required and must not be empty");
-        }
-        if (imageFile.getSize() > MAX_IMAGE_BYTES) {
-            throw new IllegalArgumentException("Image must be non-empty and no larger than 5 MB");
-        }
-        String mimeType = imageFile.getContentType();
-        if (mimeType != null) {
-            mimeType = mimeType.split(";", 2)[0].strip().toLowerCase(Locale.ROOT);
-        }
-        if (mimeType == null || !Set.of("image/png", "image/jpeg", "image/webp").contains(mimeType)) {
-            throw new IllegalArgumentException("Only PNG, JPEG, and WebP images are supported");
-        }
+    public Map<String, String> extractExpenseFromImage(MultipartFile imageFile) {
+        byte[] image = ReceiptImage.normalize(imageFile);
         if (!groq.enabled()) {
             throw new AiUnavailableException();
         }
-
-        byte[] image;
-        try (var input = imageFile.getInputStream()) {
-            image = input.readNBytes((int) MAX_IMAGE_BYTES + 1);
-        }
-        if (image.length == 0 || image.length > MAX_IMAGE_BYTES) {
-            throw new IllegalArgumentException("Image must be non-empty and no larger than 5 MB");
-        }
-        String imageData = "data:" + mimeType + ";base64," + Base64.getEncoder().encodeToString(image);
+        String imageData = "data:image/jpeg;base64," + Base64.getEncoder().encodeToString(image);
         var input = List.of(Map.of("type", "text", "text", "Extract the receipt details."),
                 Map.of("type", "image_url", "image_url", Map.of("url", imageData)));
         try {

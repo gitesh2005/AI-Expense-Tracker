@@ -138,3 +138,20 @@ Ran `mvnw.cmd -o -B -ntp -Dmaven.repo.local=<isolated-cache> clean verify` on Ja
 | **Total** | **73** | **0** | **0** |
 
 The Groq suite covers the destination allowlist, rejected redirects, bounded responses, malformed responses, tool-call rejection, single-attempt timeout fallback, locally categorized expenses when the service is disabled, strict receipt amounts and field ownership, and minimized advisory inputs. Current Groq credentials, actual model access, provider retention and live provider response behavior were not tested. Source and staged changes were scanned with redacted Gitleaks.
+
+## Phase 10 — Screenshot and file-upload security
+
+Ran `mvnw.cmd -B -ntp -Dmaven.repo.local=<isolated-cache> clean verify` and repeated with `-o` using headless Java 21, an isolated checkout, an embedded loopback servlet, a disposable MongoDB replica set, and mocked Groq. The final run exited 0 and produced the repackaged JAR.
+
+| Suites | Passed | Failed or errored | Skipped |
+| --- | ---: | ---: | ---: |
+| Phase 9 regression tests | 73 | 0 | 0 |
+| ReceiptImageTest | 7 | 0 | 0 |
+| New upload authorization and real multipart HTTP checks | 2 | 0 | 0 |
+| **Total** | **82** | **0** | **0** |
+
+The image tests cover still PNG, JPEG, basic and extended WebP, MIME and image mismatches, unsupported and harmless disguised data, truncation, empty input, byte limits, dimension limits, subsampling, transparency, and removal of source metadata. The endpoint tests verify bearer authentication, rejection of extra file fields before provider processing, and 413 for a 5 MiB file whose multipart envelope exceeds the request cap. Existing owner-scoped receipt saving and safe rate-limit tests also passed.
+
+Two intermediate runs showed Tomcat could close the connection before the client read the 413 because its default discard budget was below the upload limit. The final run verified the structured 413 with a bounded 6 MiB discard budget. The 5 MiB acceptance limit stayed in place.
+
+Redacted Gitleaks source and staged scans found no matches. The Docker client could not connect to its Linux engine. Container build, hosted frontend and Groq integration, and production temp-file and memory behavior remain release verification. No production database or provider requests were issued.
