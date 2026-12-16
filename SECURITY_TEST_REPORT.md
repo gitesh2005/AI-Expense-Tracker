@@ -97,3 +97,16 @@ Ran `mvnw.cmd -o -B -ntp -Dmaven.repo.local=<isolated-cache> clean verify` on Ja
 The tests cover decimal and calendar boundaries, malformed JSON field types, oversized bodies, duplicate receipt parts, oversized receipt amounts, concurrent key replay and account scoping, archive rollback, snapshot behavior under a concurrent insert, and exact spreadsheet output. Transaction fault injection was explicitly enabled via `AUTHORIZATION_TEST_MONGO_FAILPOINTS=true` only on the disposable replica set. For local reruns, use `AUTHORIZATION_TEST_MONGO_PORT` with a loopback listener on the `expense-test` replica set. Only enable fault injection when the test-only server was started with `enableTestCommands`.
 
 No live Atlas writes or production deployments were tested. Provider responses were stubbed in the HTTP database suite. Hosted connectivity, receipt-image decoding, existing data review and frontend use of the optional retry header remain separate. Gitleaks source and staged scans used redaction.
+
+## Phase 7 — Rate limiting and abuse prevention
+
+Ran `mvnw.cmd -o -B -ntp -Dmaven.repo.local=<isolated-cache> clean verify` on Java 21 in an isolated snapshot with the disposable loopback MongoDB replica set and synthetic credentials. An initial run passed 57 tests. The final clean run included the additional authenticated and bulk quota test and produced the repackaged JAR.
+
+| Suites | Passed | Failed or errored | Skipped |
+| --- | ---: | ---: | ---: |
+| Existing suites | 50 | 0 | 0 |
+| ApiRateLimitsTest | 5 | 0 | 0 |
+| ApiRateLimitHttpTest | 3 | 0 | 0 |
+| **Total** | **58** | **0** | **0** |
+
+Tests cover expiry and retry rounding, identity-map capacity, a shared registration budget, concurrency permit release on failure, per-account general and bulk quotas, account normalization, registration checks before body validation, ignored forwarding headers, AI route budgets, 429 JSON and browser-visible retry metadata, and CORS preflight. Source and staged diffs were scanned with redacted Gitleaks. No production traffic, configuration change or deployment was performed. Hosted ingress attribution, restart behavior in the target environment and browser verification remain release checks.

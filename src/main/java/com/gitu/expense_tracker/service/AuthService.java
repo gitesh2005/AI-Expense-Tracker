@@ -8,6 +8,7 @@ import com.gitu.expense_tracker.entity.User;
 import com.gitu.expense_tracker.exception.ConflictException;
 import com.gitu.expense_tracker.exception.InvalidCredentialsException;
 import com.gitu.expense_tracker.repository.UserRepository;
+import com.gitu.expense_tracker.security.ApiRateLimits;
 import com.gitu.expense_tracker.security.JwtService;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -26,12 +27,15 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final ApiRateLimits rateLimits;
     private final String unknownAccountPasswordHash;
 
-    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService) {
+    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService,
+                       ApiRateLimits rateLimits) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.rateLimits = rateLimits;
         this.unknownAccountPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
@@ -63,6 +67,7 @@ public class AuthService {
         }
 
         String email = normalizeEmail(request.email());
+        rateLimits.loginAccount(email);
         User user = userRepository.findByEmail(email).orElse(null);
         // Do comparable BCrypt work for a missing account before returning the same failure.
         String hash = user == null ? unknownAccountPasswordHash : user.getPasswordHash();

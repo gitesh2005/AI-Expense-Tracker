@@ -1,6 +1,6 @@
 # Frontend integration contract
 
-This contract describes the backend candidate through Phase 6 and was cross-checked against the completed frontend security documentation. The backend base URL is `https://ai-expense-tracker-ow9p.onrender.com`. The frontend production origin is `https://ai-expense-tracker-frontend.netlify.app`. Hosted behavior and full browser integration remain release gates.
+This contract describes the backend candidate through Phase 7 and was cross-checked against the completed frontend security documentation. The backend base URL is `https://ai-expense-tracker-ow9p.onrender.com`. The frontend production origin is `https://ai-expense-tracker-frontend.netlify.app`. Hosted behavior and full browser integration remain release gates.
 
 ## API
 
@@ -36,9 +36,9 @@ On candidate rollout, pre-Phase-3 tokens receive a protected-route 401 because t
 
 The backend checks signature, token lifetime, application audience and issuer, and current account existence. Protected-route 401 responses retain the JSON envelope and add `WWW-Authenticate: Bearer`. The public API allowlist contains the login and registration POSTs and health GET/HEAD. There is no refresh, cookie, server-side logout or per-token revocation API. A copied valid token can be replayed until its expiry, account removal or signing-key rotation.
 
-The configured CORS origin list defaults to the production Netlify origin and `http://localhost:5173`. Allowed methods are GET, POST, PUT, DELETE and OPTIONS under `/api/**`. The source permits request headers including Authorization and Content-Type and does not configure credentialed CORS. Production and every approved preview origin need separate verification. Future limiter work must expose `Retry-After` to approved cross-origin browser clients.
+The configured CORS origin list defaults to the production Netlify origin and `http://localhost:5173`. Allowed methods are GET, POST, PUT, DELETE and OPTIONS under `/api/**`. The source permits request headers including Authorization and Content-Type and does not configure credentialed CORS. Approved origins can read `Retry-After`. Production and every approved preview origin need separate verification.
 
-The application error envelope uses `timestamp`, `status`, `error`, `message`, `path`, and `fieldErrors`. Application-produced 400 means invalid input, 401 invalid credentials or missing/invalid session, 403 forbidden, 404 unavailable resource, 409 conflict, 413 oversized request body, and 415 unsupported HTTP request media type. JSON requests have a 16 KiB cap. An unsupported declared image MIME within otherwise valid multipart can return 400. The application has no verified limiter emitting 429 at this baseline. Future 429 should be accompanied by a browser-readable `Retry-After`. Treat hosting errors and upstream failures as potentially non-JSON. The frontend should keep safe local messages for all failure cases.
+The application error envelope uses `timestamp`, `status`, `error`, `message`, `path`, and `fieldErrors`. Application-produced 400 means invalid input, 401 invalid credentials or missing/invalid session, 403 forbidden, 404 unavailable resource, 409 conflict, 413 oversized request body, and 415 unsupported HTTP request media type. JSON requests have a 16 KiB cap. An unsupported declared image MIME within otherwise valid multipart can return 400. Application rate limits return 429 with a numeric `Retry-After` in seconds. Use it to guide the next user-initiated attempt. Preserve the existing policy against automatic retries for unkeyed or otherwise non-idempotent writes and keep the bearer session on 429. Hosting or upstream errors may have a different body format.
 
 ## Receipt and release compatibility
 

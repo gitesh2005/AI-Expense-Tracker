@@ -35,7 +35,9 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
                                                    JwtService jwtService,
-                                                   UserRepository userRepository) throws Exception {
+                                                   UserRepository userRepository,
+                                                   ApiRateLimits rateLimits,
+                                                   ObjectMapper objectMapper) throws Exception {
         http
                 .csrf(csrf -> csrf.disable())
                 .cors(cors -> {})
@@ -50,7 +52,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.HEAD, "/api/health").permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(new JwtAuthenticationFilter(jwtService, userRepository),
-                        UsernamePasswordAuthenticationFilter.class);
+                        UsernamePasswordAuthenticationFilter.class)
+                .addFilterAfter(new ApiRateLimitFilter(rateLimits, objectMapper), JwtAuthenticationFilter.class);
         return http.build();
     }
 

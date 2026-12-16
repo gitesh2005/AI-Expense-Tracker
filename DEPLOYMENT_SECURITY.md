@@ -27,6 +27,22 @@ The candidate adds distinct owner/date/ID indexes that match the list sort witho
 - Archive-and-clear requires a MongoDB replica set with transaction support. Verify the effective staging connection and both collections before rollout. The service uses snapshot reads and majority commit. On a standalone MongoDB server the archive operation fails without clearing records. A failed archive response is ambiguous if connectivity is lost during commit, so refresh the account's expenses and archives before retrying. [MongoDB transactions](https://www.mongodb.com/docs/manual/core/transactions/)
 - Verify the new partial unique `owner_create_key_idx` on `expenses` before exposing the optional manual-create retry header to clients. Its key covers owner plus request key and excludes documents without a string key, including existing expenses. Retain the additive index and data during rollback. Review legacy malformed financial records in an isolated environment before any repair and leave production records untouched during testing.
 
+## Application rate limits — Phase 7
+
+| Scope | Per-instance policy |
+| --- | --- |
+| Login | 5 validly formed attempts per normalized account, 60 requests per connection peer, and 120 across the instance per minute |
+| Registration | 15 requests per connection peer and 30 across the instance per minute |
+| Authenticated API | 100 requests per authenticated account per minute |
+| AI creation, receipt and insights combined | 10 requests per authenticated account per minute and up to 4 concurrent requests across the instance |
+| Archive and export combined | 3 requests per authenticated account per minute and up to 2 concurrent requests across the instance |
+
+Windows start with the first request and expire after one minute. Rejections do not extend expirations. Validly formed login attempts count before BCrypt whether they succeed or fail. Requests admitted by a wider budget can consume it even when a narrower budget rejects. Work rejected for concurrency can also consume rate quota. A full identity map rejects new identities until a slot expires. The six keyed maps are each capped at 2,048 entries and remove expired entries on use. Saturated concurrency returns 429 with a two-second retry hint. Authenticated quotas run after JWT and account lookup. Health and CORS preflights are exempt.
+
+Rate limiting uses the direct connection peer and keeps Spring forwarded-header processing disabled. Header values supplied by a client cannot create new rate buckets. Render proxies can share a peer address across clients, so the peer budgets are aggregate in that case. Review legitimate authentication traffic in staging before rollout. Per-client IP attribution requires a separately verified trusted-proxy or edge policy, including testing from direct or private paths. [Render proxy behavior](https://render.com/articles/how-render-handles-ddos-attacks)
+
+Counters reset on restart and are independent across instances. Concurrency permits are process-local and held until the synchronous handler finishes. Keep an edge or shared limiter under consideration if the app scales out or needs to absorb larger volumes. Hosted CORS, quota tuning and source-network attribution remain release checks.
+
 ## Atlas Free backup and recovery
 
 - Set a baseline of daily backups with seven daily and four weekly copies, adjusted to the project's recovery needs and storage policy. Export only the application database using MongoDB Database Tools with a separate account scoped to read the application database and its index metadata. Use secret storage or a tightly restricted tools configuration file. Keep passwords and connection strings out of command arguments and output. Encrypt each archive at creation or immediately within its restricted destination, and store it off the Render host. A compressed archive still requires encryption. Record the timestamp, scope, tool version, checksum and retention expiry in the backup inventory. [MongoDB backup and restore](https://www.mongodb.com/docs/atlas/backup-restore-cluster/)

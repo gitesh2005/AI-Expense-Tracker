@@ -9,7 +9,8 @@
 - Phase 3 checkpoint `953858517a1d94150c37cccd4b87de6760073862` was verified at the remote security branch tip after the manual push. Remote and local `main` remained at the baseline.
 - Phase 4 checkpoint `8461eb80dbb714a5fcd4d1c52e22d2e3b1635a61` was verified at the remote security branch tip after the manual push. Remote and local `main` remained at the baseline.
 - Phase 5 checkpoint `bd70a347567d1d2dda6e41845b2a22e8a6ffe559` was verified at the remote security branch tip after the manual push. Remote and local `main` remained at the baseline.
-- Render's production service in My Workspace is linked to `main`. Its latest deployment record was live at the baseline. The ten most recent records contained no Phase 1–5 deployment.
+- Phase 6 checkpoint `12640cc3e6b617e085c1a6416f98c3d544706396` was verified at the remote security branch tip after the manual push. Remote and local `main` remained at the baseline.
+- Render's production service in My Workspace is linked to `main`. Its latest deployment record was live at the baseline. The ten most recent records contained no Phase 1–6 deployment.
 - Frontend security phases are complete and their repository remains separate. Read the frontend integration documentation for compatibility before proposing API changes.
 
 | Phase | Scope | Status | Approval |
@@ -20,8 +21,8 @@
 | 4 | Broken access control and IDOR prevention | COMPLETED | Explicit approval received and executed |
 | 5 | MongoDB database security | PARTIALLY COMPLETED | Repository work verified. Production access changes and smoke checks require separate approval |
 | 6 | API input validation and financial integrity | COMPLETED | Explicit approval received and repository changes verified |
-| 7 | Rate limiting and abuse prevention | AWAITING USER APPROVAL | Pending explicit approval |
-| 8 | CORS, HTTPS, CSRF and HTTP security | NOT STARTED | Pending |
+| 7 | Rate limiting and abuse prevention | COMPLETED | Explicit approval received and repository changes verified |
+| 8 | CORS, HTTPS, CSRF and HTTP security | AWAITING USER APPROVAL | Pending explicit approval |
 | 9 | Groq AI security | NOT STARTED | Pending |
 | 10 | Screenshot and file-upload security | NOT STARTED | Pending |
 | 11 | Secrets and repository security | NOT STARTED | Pending |
@@ -79,6 +80,12 @@ Manual and receipt amounts now share an exact, bounded decimal rule. Strict JSON
 
 The isolated Java 21 Maven build passed 50 tests with no failures or skips. Disposable replica-set tests verified rollback on delete failure, retention of expenses added after the snapshot, concurrent keyed creation, and exact export of values beyond Excel's numeric precision. Source and staged secret scans are part of the Git review. No frontend, production data or cloud configuration changed.
 
-Staging replica-set verification, optional frontend retry-key adoption, receipt retry protection and the open Phase 5 Atlas changes remain pending. The local Phase 6 checkpoint is this commit on `security/backend-hardening`. Find the hash with `git log -1 --format="%H %s" security/backend-hardening`. The last verified remote branch pointed to Phase 5. Manual Phase 6 push and follow-up verification are pending.
+Staging replica-set verification, optional frontend retry-key adoption, receipt retry protection and the open Phase 5 Atlas changes remain pending. The Phase 6 checkpoint is verified on GitHub. The Render service continued to run the baseline.
 
-Phase 7 will address authentication, AI and authenticated API rate limits while preserving frontend response handling.
+## Phase 7 checkpoint
+
+Added bounded process-local rate limits for authentication and authenticated API requests, with separate account rate and instance concurrency limits for AI and bulk work. The frontend can read `Retry-After` on approved-origin 429 responses. Login windows expire without extending on rejection. Forwarded headers do not control client attribution. The local build passed 58 tests with no failures or skips. Source and staged secret scans are part of the Git review.
+
+Production has no phase changes deployed. Render's proxy can pool clients by connected peer, and hosted quota behavior should be tuned with legitimate traffic in staging. Counter state resets on restart, does not coordinate across replicas, and authenticated requests resolve the current account before applying per-account limits. See the [deployment runbook](DEPLOYMENT_SECURITY.md#application-rate-limits--phase-7).
+
+This commit is the local Phase 7 checkpoint on `security/backend-hardening`. The last verified remote security branch pointed to Phase 6. Manual Phase 7 push and follow-up verification are pending. Phase 8 will review CORS, proxy-aware HTTPS and response headers, CSRF assumptions and frontend compatibility.

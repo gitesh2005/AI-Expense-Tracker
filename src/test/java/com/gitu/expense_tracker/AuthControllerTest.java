@@ -6,6 +6,7 @@ import com.gitu.expense_tracker.dto.RegisterRequest;
 import com.gitu.expense_tracker.entity.User;
 import com.gitu.expense_tracker.exception.GlobalExceptionHandler;
 import com.gitu.expense_tracker.repository.UserRepository;
+import com.gitu.expense_tracker.security.ApiRateLimits;
 import com.gitu.expense_tracker.security.JwtService;
 import com.gitu.expense_tracker.service.AuthService;
 import org.junit.jupiter.api.BeforeEach;
@@ -50,7 +51,8 @@ class AuthControllerTest {
 
     @BeforeEach
     void setUp() {
-        mvc = MockMvcBuilders.standaloneSetup(new AuthController(new AuthService(repository, encoder, jwtService)))
+        mvc = MockMvcBuilders.standaloneSetup(new AuthController(new AuthService(repository, encoder, jwtService,
+                        new ApiRateLimits())))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }

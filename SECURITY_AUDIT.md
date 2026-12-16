@@ -93,3 +93,12 @@ The [deployment runbook](DEPLOYMENT_SECURITY.md) records the Atlas evidence, sta
 | BE-08 | PARTIALLY FIXED | JSON bodies are capped, and expense totals avoid binary conversion until the XLSX boundary. Values beyond Excel's safe numerical precision use exact text cells. A total-work cap for large account operations is still pending. |
 
 Incorrect JSON field types and malformed input receive safe 400 responses. Oversized JSON receives 413. Existing historical values are read without rewriting or rounding records. Values outside the aggregation safety bounds return a generic error instead of creating an incomplete archive.
+
+## Phase 7 remediation
+
+| ID | Status | Evidence and remaining work |
+| --- | --- | --- |
+| BE-01 | PARTIALLY FIXED | Bounded account, peer and instance rate windows protect authentication and authenticated operations. AI and bulk routes have nonblocking concurrency caps. Local 429 and CORS behavior is covered by tests. Restart persistence, multi-instance enforcement, and verified per-client ingress attribution remain open. |
+| BE-08 | PARTIALLY FIXED | Archive and export share a per-account rate budget and instance concurrency cap. An individual bulk request can still traverse a large account. |
+
+The [deployment runbook](DEPLOYMENT_SECURITY.md#application-rate-limits--phase-7) records limits, proxy assumptions, and hosted verification.
