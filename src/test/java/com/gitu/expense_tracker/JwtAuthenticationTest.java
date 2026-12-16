@@ -20,6 +20,7 @@ import org.springframework.web.context.WebApplicationContext;
 
 import java.util.Optional;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
@@ -96,5 +97,15 @@ class JwtAuthenticationTest {
                 .andExpect(jsonPath("$.message").value("Authentication is required"));
         verify(users).findById(USER_ID);
         verifyNoInteractions(expenses);
+    }
+
+    @Test
+    void standaloneHstsRequiresRealTlsAndIgnoresForwardedProto() throws Exception {
+        mvc.perform(get("/api/health").header("X-Forwarded-Proto", "https"))
+                .andExpect(status().isOk())
+                .andExpect(header().doesNotExist("Strict-Transport-Security"));
+        mvc.perform(get("/api/health").secure(true))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Strict-Transport-Security", containsString("max-age=31536000")));
     }
 }

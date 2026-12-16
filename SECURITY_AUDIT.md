@@ -102,3 +102,10 @@ Incorrect JSON field types and malformed input receive safe 400 responses. Overs
 | BE-08 | PARTIALLY FIXED | Archive and export share a per-account rate budget and instance concurrency cap. An individual bulk request can still traverse a large account. |
 
 The [deployment runbook](DEPLOYMENT_SECURITY.md#application-rate-limits--phase-7) records limits, proxy assumptions, and hosted verification.
+
+## Phase 8 remediation
+
+| ID | Status | Evidence and remaining work |
+| --- | --- | --- |
+| BE-R02 | PARTIALLY VERIFIED | Confirmed the live baseline's public HTTP redirect to HTTPS and HSTS, no-store, nosniff, and frame-denial headers. Candidate behavior is covered by local tests. Preview origins, hosted browser access, and candidate responses at Render's edge remain to be verified. |
+| BE-18 | FIXED LOCALLY | The candidate rejects wildcard and malformed origin configuration, restricts preflight request headers to those needed by supported clients, and defaults to only the Netlify origin on Render. Bearer-only stateless behavior remains explicit. The candidate sets no-referrer and an API-document CSP in addition to HSTS, nosniff, frame denial and no-store. |

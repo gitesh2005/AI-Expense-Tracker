@@ -110,3 +110,19 @@ Ran `mvnw.cmd -o -B -ntp -Dmaven.repo.local=<isolated-cache> clean verify` on Ja
 | **Total** | **58** | **0** | **0** |
 
 Tests cover expiry and retry rounding, identity-map capacity, a shared registration budget, concurrency permit release on failure, per-account general and bulk quotas, account normalization, registration checks before body validation, ignored forwarding headers, AI route budgets, 429 JSON and browser-visible retry metadata, and CORS preflight. Source and staged diffs were scanned with redacted Gitleaks. No production traffic, configuration change or deployment was performed. Hosted ingress attribution, restart behavior in the target environment and browser verification remain release checks.
+
+## Phase 8 — CORS, HTTPS, CSRF and HTTP security
+
+Ran `mvnw.cmd -o -B -ntp -Dmaven.repo.local=<isolated-cache> clean verify` on Java 21 twice using an isolated snapshot, synthetic credentials and a disposable loopback replica set. The final run aligned HSTS subdomain coverage with the live baseline. It exited 0 and produced the repackaged JAR.
+
+| Suites | Passed | Failed or errored | Skipped |
+| --- | ---: | ---: | ---: |
+| Phase 7 regression suites | 58 | 0 | 0 |
+| New CORS configuration tests | 3 | 0 | 0 |
+| New HTTP security tests | 4 | 0 | 0 |
+| Additional standalone HSTS test | 1 | 0 | 0 |
+| **Total** | **66** | **0** | **0** |
+
+Tests verify strict and default origin configuration, successful approved preflights, blocked origins and unapproved methods and headers, browser-readable retry and download headers, no credentialed CORS, bearer-required mutations, no-store on success and 401, CSP and other security headers, and HSTS behind Render and on secure standalone requests. A forwarded scheme header cannot activate HSTS on local HTTP.
+
+For the existing public Render health endpoint, HTTP returned 301 to HTTPS. The first HTTPS attempt timed out at 35 seconds. A retry returned 200 with one-year HSTS including subdomains, no-store, nosniff and frame denial. This verifies the baseline only. Candidate hosted browser behavior and preview allowlists remain release checks. No hosted API mutations or deployment were run. Source and staged changes were scanned with redacted Gitleaks.

@@ -1,6 +1,6 @@
 # Frontend integration contract
 
-This contract describes the backend candidate through Phase 7 and was cross-checked against the completed frontend security documentation. The backend base URL is `https://ai-expense-tracker-ow9p.onrender.com`. The frontend production origin is `https://ai-expense-tracker-frontend.netlify.app`. Hosted behavior and full browser integration remain release gates.
+This contract describes the backend candidate through Phase 8 and was cross-checked against the completed frontend security documentation. The backend base URL is `https://ai-expense-tracker-ow9p.onrender.com`. The frontend production origin is `https://ai-expense-tracker-frontend.netlify.app`. Hosted behavior and full browser integration remain release gates.
 
 ## API
 
@@ -36,7 +36,9 @@ On candidate rollout, pre-Phase-3 tokens receive a protected-route 401 because t
 
 The backend checks signature, token lifetime, application audience and issuer, and current account existence. Protected-route 401 responses retain the JSON envelope and add `WWW-Authenticate: Bearer`. The public API allowlist contains the login and registration POSTs and health GET/HEAD. There is no refresh, cookie, server-side logout or per-token revocation API. A copied valid token can be replayed until its expiry, account removal or signing-key rotation.
 
-The configured CORS origin list defaults to the production Netlify origin and `http://localhost:5173`. Allowed methods are GET, POST, PUT, DELETE and OPTIONS under `/api/**`. The source permits request headers including Authorization and Content-Type and does not configure credentialed CORS. Approved origins can read `Retry-After`. Production and every approved preview origin need separate verification.
+The Render default CORS origin is the production Netlify origin. Local backend runs also default to allowing `http://localhost:5173`. Set `CORS_ALLOWED_ORIGINS` to a comma-separated list of exact origins for a deployment override. The allowed methods under `/api/**` are GET, HEAD, POST, PUT, DELETE and OPTIONS. Allowed request headers are `Accept`, `Authorization`, `Content-Type`, and `Idempotency-Key`. Approved origins can read `Retry-After` and `Content-Disposition`. Browser requests use no credentialed CORS. Approve and verify each preview origin separately.
+
+The API uses explicit bearer headers with no authenticated cookies or sessions. The frontend should keep credential mode disabled and use the HTTPS API URL directly. Successful authenticated responses and API errors carry no-store caching. Render handles public HTTP redirects and TLS before forwarding internally. App policy does not infer the public scheme or client address from caller-supplied headers.
 
 The application error envelope uses `timestamp`, `status`, `error`, `message`, `path`, and `fieldErrors`. Application-produced 400 means invalid input, 401 invalid credentials or missing/invalid session, 403 forbidden, 404 unavailable resource, 409 conflict, 413 oversized request body, and 415 unsupported HTTP request media type. JSON requests have a 16 KiB cap. An unsupported declared image MIME within otherwise valid multipart can return 400. Application rate limits return 429 with a numeric `Retry-After` in seconds. Use it to guide the next user-initiated attempt. Preserve the existing policy against automatic retries for unkeyed or otherwise non-idempotent writes and keep the bearer session on 429. Hosting or upstream errors may have a different body format.
 

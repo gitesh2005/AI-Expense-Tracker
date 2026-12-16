@@ -27,8 +27,9 @@ inactivity can take 30–60 seconds while it wakes up.
    `JWT_EXPIRATION_SECONDS` defaults to 3600 and accepts 1 through 86400 seconds.
    Set `GROQ_API_KEY`,
    `GROQ_API_URL`, and `GROQ_MODEL` as needed for the AI features.
-4. Keep `CORS_ALLOWED_ORIGINS` at its default for the Vite frontend, or set it
-   to a comma-separated list of trusted frontend origins.
+4. Leave `CORS_ALLOWED_ORIGINS` unset for the default frontend origins, or set
+   a comma-separated list of exact trusted origins. Render defaults to the
+   deployed Netlify frontend, and local runs also allow Vite on localhost.
 5. Run the API:
 
    ```bash
