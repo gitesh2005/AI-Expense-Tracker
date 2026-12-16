@@ -1,0 +1,37 @@
+# Frontend integration contract
+
+This is the source-observed Phase 1 contract at backend commit `a1ea584a7faa44be008f2a2bfa8427668542f377`, cross-checked against the completed frontend security documentation. The backend base URL is `https://ai-expense-tracker-ow9p.onrender.com`. The frontend production origin is `https://ai-expense-tracker-frontend.netlify.app`. No contract or frontend changes were made in Phase 1. Hosted behavior and full browser integration remain release gates.
+
+## API
+
+| Method and path | Request | Success |
+| --- | --- | --- |
+| `GET /api/health` | Public | 200, `{"status":"UP"}`. This is a liveness response. |
+| `POST /api/auth/register` | Public JSON `{email,password}`. Valid email, at most 254 characters. Password currently 8–72 characters by DTO validation. | 201, `{token,user:{id,email}}`. Duplicate email returns 409. |
+| `POST /api/auth/login` | Public JSON `{email,password}`. Both fields required. | 200, same auth response as registration. Invalid credentials return 401. |
+| `GET /api/expenses` | Bearer, optional `page` and `size` | 200, array of expense objects, default page 0 and size 1,000. |
+| `POST /api/expenses` | Bearer, JSON `{description,amount,expenseDate?}`. Description 1–200 characters, amount at least 0.01 with at most 10 integer and two fractional digits. Optional date is ISO calendar date and defaults to server today. | 200, saved expense. Category is selected server-side. |
+| `PUT /api/expenses/{id}/category` | Bearer, JSON `{category}` | 200, updated expense. Owner-scoped lookup returns 404 on miss. |
+| `DELETE /api/expenses/{id}` | Bearer, no body | 200, empty body. Controller does not report an owner-scoped miss. |
+| `DELETE /api/expenses` | Bearer, no body | 200, empty body. When expenses exist, server saves a summary before deleting current owner expenses. |
+| `GET /api/expenses/archives` | Bearer, optional `page` and `size` | 200, array with `id`, `ownerId`, `monthLabel`, `totalAmount`, `categoryBreakdown` (JSON serialized as a string), and `archivedDate`. The frontend uses no owner identifier. |
+| `DELETE /api/expenses/archives/{id}` | Bearer, no body | 200, empty body. Controller does not report an owner-scoped miss. |
+| `GET /api/expenses/insights` | Bearer | 200, `{suggestion}`, text only. |
+| `POST /api/expenses/from-screenshot` | Bearer, multipart field `image`, exactly one file expected by client | 200, saved expense. This operation already persists a record. |
+| `GET /api/expenses/export` | Bearer | 200, XLSX attachment named `expenses.xlsx`. |
+
+An expense contains `id`, `description`, `amount` (JSON number), `category`, and `expenseDate` (ISO date). Current categories are Food, Travel, Shopping, Bills, Entertainment, Health and Other. Page numbers are nonnegative and size ranges from 1 to 1,000. Array shapes are used by the existing dashboard.
+
+## Authentication, CORS and errors
+
+Send `Authorization: Bearer <token>` only to the backend origin. The default expiration is 3,600 seconds and is deployment configurable. The server checks signature, expiry and account identity. There is no refresh, cookie, server-side logout or revocation API. Preserve the frontend behavior of clearing the browser session on an authenticated 401 and requiring sign-in again.
+
+The configured CORS origin list defaults to the production Netlify origin and `http://localhost:5173`. Allowed methods are GET, POST, PUT, DELETE and OPTIONS under `/api/**`. The source permits request headers including Authorization and Content-Type and does not configure credentialed CORS. Production and every approved preview origin need separate verification. Future limiter work must expose `Retry-After` to approved cross-origin browser clients.
+
+The application error envelope uses `timestamp`, `status`, `error`, `message`, `path`, and `fieldErrors`. Application-produced 400 means invalid input, 401 invalid credentials or missing/invalid session, 403 forbidden, 404 unavailable resource, 409 conflict, 413 upload too large, and 415 unsupported HTTP request media type. Currently, an unsupported declared image MIME within otherwise valid multipart can return 400. The application has no verified limiter emitting 429 at this baseline. Future 429 should be accompanied by a browser-readable `Retry-After`. Treat hosting errors and upstream failures as potentially non-JSON. The frontend should keep safe local messages for all failure cases.
+
+## Receipt and release compatibility
+
+The backend currently recognizes declared PNG, JPEG, and WebP MIME types, rejects empty files, and configures 5 MB limits for both the file and full multipart request. The frontend subtracts multipart overhead from its upload cap and applies 8,192 pixels per side and 24 megapixels as client safeguards. Backend content and dimension verification remain Phase 10 work. Preserve the single automatic save and response shape until a separately approved preview/confirm transition is defined.
+
+Before a production merge, verify the approved frontend against a backend candidate using synthetic accounts and isolated persistence. Cover registration, login and expiration, two-account isolation, date and decimal handling, archive and export, receipt and insight workflows, CORS including error responses, and browser visibility of rate-limit headers. Record the candidate revision and results. Coordinate any incompatible API change before either repository adopts it.
