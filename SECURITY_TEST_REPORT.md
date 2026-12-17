@@ -208,3 +208,15 @@ Ran `pwsh -File ./scripts/test-security.ps1` with Java 21, the pinned Maven Wrap
 | API and response compatibility | `ApiHttpSecurityTest`, `ApiCorsConfigurationTest` and `ApiRateLimitHttpTest` cover approved and denied origins, 429 and retry headers, safe errors and correlation IDs, no-store, and the public health response. Database and receipt tests check frontend-facing response shapes. |
 
 Local Docker built the production image and passed a network-isolated health smoke check with a test signing secret and a non-default port. Redacted Gitleaks checks covered source, tooling and the staged diff, with zero matches. The provider boundary was mocked. Hosted Render, Atlas, Groq and browser integration remain release checks.
+
+## Phase 15 — Backend CI/CD security
+
+| Local verification | Result |
+| --- | --- |
+| Workflow validation | Checksum-verified actionlint 1.7.12 passed. Dependabot configuration passed public schema validation. Both GitHub Action SHAs and scanner image digests were checked against their official releases or registries. |
+| Java 21 Maven builds and tests | The CI-equivalent PowerShell runner with a disposable MongoDB replica set completed Maven `verify`. **94 passed, 0 failed, 0 skipped.** |
+| Redacted Gitleaks 8.30.1 | The pinned container scanned 31 commits with no findings. Source and the staged diff also produced zero matches. |
+| Maven dependency scan | CycloneDX 2.9.3 generated 122 components, including JUnit test scope. The pinned Trivy 0.77.0 gate reported zero High or Critical findings. An isolated SBOM containing only known-vulnerable package metadata exited 1 as expected. Trivy warned that it does not consume several SBOM digest algorithms. This gate matches vulnerability data against package coordinates and versions. |
+| Runtime image gate | Docker built the backend image locally. The pinned Trivy gate passed for the Alpine runtime and Java archive with zero High or Critical vulnerability findings and no matching secret findings. |
+
+Local validation exercised the workflow commands and scanner policy. GitHub's hosted runner has yet to execute this workflow. The Phase 15 push should exercise it before the check is required for merges. No image was published, no production credentials were used, and Render was inspected read-only.

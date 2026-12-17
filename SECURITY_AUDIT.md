@@ -167,3 +167,11 @@ The API error envelope, bearer challenges and rate-limit retry headers are prese
 | BE-14 | PARTIALLY FIXED | The backend now has a repeatable security test runner that creates a digest-pinned MongoDB replica set on host loopback, verifies fresh Surefire reports with zero skips, and stops the fixture. New tests cover real MongoDB registration and login, bearer rejection at the HTTP filter, scalar request validation and unchanged account records, and the receipt workflow through real image normalization with a mocked provider. Hosted CI enforcement remains Phase 15 work. |
 
 Spring integration tests override runtime signing and provider configuration with local test settings. The authorization suite targets its own namespace in the disposable database. Docker and Maven verification ran locally. The [coverage matrix and results](SECURITY_TEST_REPORT.md#phase-14--automated-security-testing) record the checks and their boundaries.
+
+## Phase 15 remediation
+
+| ID | Severity | Previous behavior | Current status and evidence |
+| --- | --- | --- | --- |
+| BE-14 | Low | The backend repository had no tracked GitHub Actions workflow or dependency update configuration. Full verification required a manual local run. | **PARTIALLY FIXED.** The candidate defines the full Maven and replica-set tests, Git secret scanning, Maven SBOM scanning, and a local runtime build and scan. The workflow uses read-only permissions, immutable action and scanner pins, and ordinary pull-request triggers. Dependabot is configured for the three backend ecosystems. Local commands and lint passed. Hosted execution and required-check protection remain to be verified. |
+
+Version updates and checks do not change Render settings. Before the final release, record a successful hosted run and verify that branch protection enforces the backend check. [Deployment runbook](DEPLOYMENT_SECURITY.md#backend-cicd--phase-15)

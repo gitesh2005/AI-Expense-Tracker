@@ -112,3 +112,5 @@ For a quick run without the MongoDB fixture:
 ```
 
 Maven skips the replica-set suite when the fixture port is unset. Use the full runner for release verification. Frontend tests belong to the separate frontend repository.
+
+The [backend security workflow](.github/workflows/backend-security.yml) runs on pushes and pull requests targeting `main` or `security/backend-hardening`. It verifies the full test suite, scans Git history and resolved Maven dependencies, and builds and scans the local runtime image on the runner. See the [CI release checks](DEPLOYMENT_SECURITY.md#backend-cicd--phase-15) before relying on the hosted check for a merge.

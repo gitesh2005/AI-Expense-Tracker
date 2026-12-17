@@ -17,7 +17,8 @@
 - Phase 11 checkpoint `a481ba1b0e2e05e4391ff199a3b50db83eacd9f9` was verified at the remote security branch tip after the manual push. Remote and local `main` remained at the baseline.
 - Phase 12 checkpoint `1c911bfb637dc9d0b10dcecbb9a9f1b3ae215a44` was verified at the remote security branch tip after the manual push. Remote and local `main` remained at the baseline.
 - Phase 13 checkpoint `cea9a33495376379ad9f2303e11079a3d495e1dd` was verified at the remote security branch tip after the manual push. Remote and local `main` remained at the baseline.
-- Render's production service in My Workspace is linked to `main`. Its latest deployment record was live at the baseline. The ten most recent records contained no Phase 1–13 deployment.
+- Phase 14 checkpoint `5eb0f98ce12ce46510322bdbe91beaea026e3029` was verified at the remote security branch tip after the manual push. Remote and local `main` remained at the baseline.
+- Render's production service in My Workspace is linked to `main`. Its latest deployment record was live at the baseline. The ten most recent records contained no Phase 1–14 deployment.
 - Frontend security phases are complete and their repository remains separate. Read the frontend integration documentation for compatibility before proposing API changes.
 
 | Phase | Scope | Status | Approval |
@@ -36,8 +37,8 @@
 | 12 | Dependency and Docker security | COMPLETED | Explicit approval received and repository changes verified |
 | 13 | Error handling, logging and monitoring | COMPLETED | Explicit approval received and repository changes verified |
 | 14 | Automated security testing | COMPLETED | Explicit approval received and repository changes verified |
-| 15 | Backend CI/CD security | AWAITING USER APPROVAL | Pending explicit approval |
-| 16 | Deployment compatibility and final verification | NOT STARTED | Pending |
+| 15 | Backend CI/CD security | COMPLETED | Explicit approval received and repository configuration verified locally |
+| 16 | Deployment compatibility and final verification | AWAITING USER APPROVAL | Pending explicit approval |
 
 ## Phase 1 checkpoint
 
@@ -151,4 +152,12 @@ Added a repeatable Docker-based security test runner and shared isolated Spring 
 
 All 94 tests passed, with no failures or skips. The production Docker build and isolated health smoke passed. Redacted source and staged scans found no secrets. The API, production application code and Dockerfile were unchanged. CI enforcement, hosted browser integration and the approved rollout remain pending. See the [test report](SECURITY_TEST_REPORT.md#phase-14--automated-security-testing).
 
-This commit is the local Phase 14 checkpoint. Manual push and verification are pending. Phase 15 will address backend GitHub Actions and build, test, secret, dependency and image scanning gates after approval.
+The Phase 14 checkpoint is verified on GitHub. Render continued to run the baseline.
+
+## Phase 15 checkpoint
+
+Added a read-only GitHub Actions workflow for backend pushes and pull requests, and weekly Maven, Docker and GitHub Actions Dependabot updates. The workflow runs the full local-fixture suite, redacted Git secret scanning, resolved Maven dependency scanning and a local Docker build and scan. It contains no deployment steps.
+
+Actionlint and Dependabot schema validation passed. Maven passed 94 tests with no failures or skips. Local Gitleaks and both Trivy gates passed. The Maven scan also rejected a disposable known-vulnerable inventory fixture. GitHub-hosted execution and branch-protection enforcement remain pending. No source code, frontend, production systems, or deployment settings changed. See the [test report](SECURITY_TEST_REPORT.md#phase-15--backend-cicd-security).
+
+This commit is the local Phase 15 checkpoint. Manual push and verification are pending. Phase 16 will review deployment compatibility, the frontend contract and remaining release gates after approval.
