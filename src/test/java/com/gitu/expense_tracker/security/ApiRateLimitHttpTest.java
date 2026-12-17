@@ -1,5 +1,7 @@
 package com.gitu.expense_tracker.security;
 
+import com.gitu.expense_tracker.IsolatedSecurityTest;
+
 import com.gitu.expense_tracker.entity.User;
 import com.gitu.expense_tracker.repository.ExpenseRepository;
 import com.gitu.expense_tracker.repository.UserRepository;
@@ -40,6 +42,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
+@IsolatedSecurityTest
 class ApiRateLimitHttpTest {
     private static final String ORIGIN = "https://ai-expense-tracker-frontend.netlify.app";
     private static final String EXPENSES = "/api/expenses";

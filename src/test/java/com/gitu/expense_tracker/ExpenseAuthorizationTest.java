@@ -28,6 +28,7 @@ import org.springframework.data.mongodb.MongoDatabaseFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -71,6 +72,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "server.address=127.0.0.1")
+@IsolatedSecurityTest
 @EnabledIfEnvironmentVariable(named = "AUTHORIZATION_TEST_MONGO_PORT", matches = "[0-9]{1,5}")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class ExpenseAuthorizationTest {
@@ -95,6 +97,8 @@ class ExpenseAuthorizationTest {
     private MongoDatabaseFactory mongo;
     @Autowired
     private ObjectMapper json;
+    @Autowired
+    private PasswordEncoder passwordEncoder;
     @LocalServerPort
     private int port;
     @MockitoBean
@@ -116,8 +120,9 @@ class ExpenseAuthorizationTest {
     static void isolatedMongo(DynamicPropertyRegistry properties) {
         int port = Integer.parseInt(System.getenv("AUTHORIZATION_TEST_MONGO_PORT"));
         properties.add("spring.mongodb.uri", () -> "mongodb://127.0.0.1:" + port + "/" + DATABASE
-                + "?replicaSet=expense-test&appName=expense-integrity-test"
+                + "?replicaSet=expense-test&directConnection=true&appName=expense-integrity-test"
                 + "&serverSelectionTimeoutMS=2000&connectTimeoutMS=2000");
+        properties.add("spring.mongodb.database", () -> DATABASE);
         properties.add("spring.data.mongodb.auto-index-creation", () -> true);
     }
 
@@ -137,6 +142,62 @@ class ExpenseAuthorizationTest {
         var database = mongo.getMongoDatabase();
         assertEquals(DATABASE, database.getName());
         database.drop();
+    }
+
+    @Test
+    void registersAndLogsInAgainstMongoWithoutReturningPasswordMaterial() throws Exception {
+        String email = "registration-" + UUID.randomUUID() + "@example.test";
+        String password = "test-only-phrase-42";
+        String credentials = json.writeValueAsString(Map.of("email", email, "password", password));
+        byte[] registration = mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content(credentials))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.token").isString())
+                .andExpect(jsonPath("$.user.email").value(email))
+                .andExpect(jsonPath("$.user.password").doesNotExist())
+                .andExpect(jsonPath("$.user.passwordHash").doesNotExist())
+                .andReturn().getResponse().getContentAsByteArray();
+
+        User stored = users.findByEmail(email).orElseThrow();
+        assertTrue(passwordEncoder.matches(password, stored.getPasswordHash()));
+        assertFalse(new String(registration, StandardCharsets.UTF_8).contains(stored.getPasswordHash()));
+
+        byte[] login = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(credentials))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.user.id").value(stored.getId()))
+                .andExpect(jsonPath("$.user.email").value(email))
+                .andExpect(jsonPath("$.user.password").doesNotExist())
+                .andExpect(jsonPath("$.user.passwordHash").doesNotExist())
+                .andReturn().getResponse().getContentAsByteArray();
+        assertFalse(new String(login, StandardCharsets.UTF_8).contains(stored.getPasswordHash()));
+        String token = json.readTree(login).path("token").asText();
+        assertEquals(stored.getId(), jwtService.parseSubject(token));
+        mvc.perform(get(EXPENSES).header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("email", email, "password", "another-test-phrase"))))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Invalid email or password"))
+                .andExpect(jsonPath("$.token").doesNotExist());
+    }
+
+    @Test
+    void rejectsObjectValuedScalarFieldsBeforeChangingMongoRecords() throws Exception {
+        String bearer = bearer(first);
+        var invalidDescription = Map.of("description", Map.of("label", "Fixture description"), "amount", 12);
+        mvc.perform(post(EXPENSES).header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(invalidDescription)))
+                .andExpect(status().isBadRequest());
+        var invalidCategory = Map.of("category", Map.of("label", "Bills"));
+        mvc.perform(put(EXPENSES + "/{id}/category", firstExpense.getId()).header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(invalidCategory)))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get(EXPENSES).header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(firstExpense.getId()));
+        assertEquals(firstExpense, expenses.findById(firstExpense.getId()).orElseThrow());
+        assertEquals(secondExpense, expenses.findById(secondExpense.getId()).orElseThrow());
     }
 
     @Test

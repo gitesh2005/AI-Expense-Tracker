@@ -97,8 +97,18 @@ backend runs on another local port. For a separately hosted frontend, set
 
 ## Checks
 
+Use PowerShell with Java 21 and a local Docker engine to run the full backend security suite.
+
+```powershell
+pwsh -File ./scripts/test-security.ps1
+```
+
+The runner starts a digest-pinned disposable MongoDB replica set on a loopback port, enables transaction fault checks only on that fixture, and removes the container afterward. It verifies fresh test reports and fails if a test is skipped. It does not require Atlas, Render, or Groq credentials. See the [backend test report](SECURITY_TEST_REPORT.md) for coverage and limitations.
+
+For a quick run without the MongoDB fixture:
+
 ```bash
 ./mvnw test
 ```
 
-The repository CI also runs the frontend lint and production build.
+Maven skips the replica-set suite when the fixture port is unset. Use the full runner for release verification. Frontend tests belong to the separate frontend repository.

@@ -194,3 +194,17 @@ Parsed the local JSON logs and observed all ten configured security event types.
 Docker built the candidate locally. A loopback container probe received a minimal health response and a 401 with a server-generated ID, then matched the same ID to the `INVALID_BEARER` and `AUTHENTICATION_REQUIRED` JSON events. A synthetic value supplied in the request URL and headers was absent from the error and logs. Gitleaks source and staged scans ran with full redaction and found no matches.
 
 No production writes, deployments, or log configuration changes were performed. Render log ingestion, access and retention, provider or edge errors, and hosted alerting have separate verification requirements.
+
+## Phase 14 — Automated security testing
+
+Ran `pwsh -File ./scripts/test-security.ps1` with Java 21, the pinned Maven Wrapper, Docker, and the digest-pinned MongoDB 8.0.40 test image. The runner started a disposable replica set on a loopback host port and ran Maven `verify`. It validated fresh Surefire reports, including the database suite and transaction failpoint cases, and stopped the container. The full run passed **94 tests, with 0 failures and 0 skips**, and produced the packaged backend JAR.
+
+| Checklist | Evidence |
+| --- | --- |
+| Authentication | `AuthControllerTest` verifies password validation, existing BCrypt compatibility and generic credential errors. `ExpenseAuthorizationTest` now verifies real database registration and login, BCrypt storage, response redaction, and owner authentication using the login token. `JwtServiceTest` and `JwtAuthenticationTest` cover missing, malformed, expired, tampered and incompatible-algorithm tokens. |
+| Ownership and financial regressions | `ExpenseAuthorizationTest` covers scoped retrieval, creation, category updates, deletes, insights, monthly archive summaries, transactional rollback and export. It confirms that client owner fields and parameters cannot select another account. Workbook tests retain exact values and owner scoping. |
+| Input and query boundaries | `ExpenseInputTest`, `ExpenseRequestValidationTest` and `ExpenseAuthorizationTest` cover amounts, sizes, identifiers, dates and bounded pagination. Harmless object-shaped fixtures at scalar request fields are rejected before changing records. Ownership selectors are derived from the verified principal. |
+| AI and uploads | `GroqSecurityTest` covers malformed responses, timeout fallback, size bounds and owner-field rejection. `ReceiptImageTest` covers file formats, invalid bytes, dimensions and size limits. New `ReceiptWorkflowTest` runs the real HTTP receipt flow and normalizer against mocked Groq, verifies normalized JPEG input and the saved owner, and verifies that rejected uploads, provider output or unavailable inference cause no expense write. |
+| API and response compatibility | `ApiHttpSecurityTest`, `ApiCorsConfigurationTest` and `ApiRateLimitHttpTest` cover approved and denied origins, 429 and retry headers, safe errors and correlation IDs, no-store, and the public health response. Database and receipt tests check frontend-facing response shapes. |
+
+Local Docker built the production image and passed a network-isolated health smoke check with a test signing secret and a non-default port. Redacted Gitleaks checks covered source, tooling and the staged diff, with zero matches. The provider boundary was mocked. Hosted Render, Atlas, Groq and browser integration remain release checks.

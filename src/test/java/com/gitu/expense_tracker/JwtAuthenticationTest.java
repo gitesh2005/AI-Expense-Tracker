@@ -4,6 +4,8 @@ import com.gitu.expense_tracker.entity.User;
 import com.gitu.expense_tracker.repository.ExpenseRepository;
 import com.gitu.expense_tracker.repository.UserRepository;
 import com.gitu.expense_tracker.security.JwtService;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
 import jakarta.servlet.Filter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,6 +21,9 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 import java.util.Optional;
+import java.util.Date;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
@@ -32,6 +37,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
+@IsolatedSecurityTest
 class JwtAuthenticationTest {
 
     private static final String USER_ID = "test-user";
@@ -78,6 +84,24 @@ class JwtAuthenticationTest {
         mvc.perform(get(EXPENSES).header(HttpHeaders.AUTHORIZATION, "Bearer malformed"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.message").value("Authentication is required"));
+        verifyNoInteractions(users, expenses);
+    }
+
+    @Test
+    void rejectsExpiredAndUnsupportedAlgorithmTokensAtTheHttpBoundary() throws Exception {
+        Instant now = Instant.now();
+        var fixtureKey = Keys.hmacShaKeyFor(IsolatedSecurityTest.JWT_FIXTURE.getBytes(StandardCharsets.UTF_8));
+        String expired = Jwts.builder().subject(USER_ID).issuer("ai-expense-tracker")
+                .audience().add("ai-expense-tracker-api").and()
+                .issuedAt(Date.from(now.minusSeconds(120))).expiration(Date.from(now.minusSeconds(60)))
+                .signWith(fixtureKey).compact();
+        String differentAlgorithm = new JwtService("a".repeat(48), 3600).generateToken(USER_ID);
+        for (String token : new String[] {expired, differentAlgorithm}) {
+            mvc.perform(get(EXPENSES).header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, "Bearer"))
+                    .andExpect(jsonPath("$.message").value("Authentication is required"));
+        }
         verifyNoInteractions(users, expenses);
     }
 

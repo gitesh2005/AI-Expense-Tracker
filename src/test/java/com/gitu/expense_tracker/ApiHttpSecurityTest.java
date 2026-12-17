@@ -46,6 +46,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = {"RENDER=true", "app.cors.allowed-origins="})
+@IsolatedSecurityTest
 @ExtendWith(OutputCaptureExtension.class)
 class ApiHttpSecurityTest {
     private static final String FRONTEND = "https://ai-expense-tracker-frontend.netlify.app";

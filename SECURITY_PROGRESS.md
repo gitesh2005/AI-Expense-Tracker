@@ -16,7 +16,8 @@
 - Phase 10 checkpoint `3df214a3958c5f8b85bc05f13ed7371d9948bfaa` was verified at the remote security branch tip after the manual push. Remote and local `main` remained at the baseline.
 - Phase 11 checkpoint `a481ba1b0e2e05e4391ff199a3b50db83eacd9f9` was verified at the remote security branch tip after the manual push. Remote and local `main` remained at the baseline.
 - Phase 12 checkpoint `1c911bfb637dc9d0b10dcecbb9a9f1b3ae215a44` was verified at the remote security branch tip after the manual push. Remote and local `main` remained at the baseline.
-- Render's production service in My Workspace is linked to `main`. Its latest deployment record was live at the baseline. The ten most recent records contained no Phase 1–12 deployment.
+- Phase 13 checkpoint `cea9a33495376379ad9f2303e11079a3d495e1dd` was verified at the remote security branch tip after the manual push. Remote and local `main` remained at the baseline.
+- Render's production service in My Workspace is linked to `main`. Its latest deployment record was live at the baseline. The ten most recent records contained no Phase 1–13 deployment.
 - Frontend security phases are complete and their repository remains separate. Read the frontend integration documentation for compatibility before proposing API changes.
 
 | Phase | Scope | Status | Approval |
@@ -34,8 +35,8 @@
 | 11 | Secrets and repository security | COMPLETED | Explicit approval received and repository changes verified |
 | 12 | Dependency and Docker security | COMPLETED | Explicit approval received and repository changes verified |
 | 13 | Error handling, logging and monitoring | COMPLETED | Explicit approval received and repository changes verified |
-| 14 | Automated security testing | AWAITING USER APPROVAL | Pending explicit approval |
-| 15 | Backend CI/CD security | NOT STARTED | Pending |
+| 14 | Automated security testing | COMPLETED | Explicit approval received and repository changes verified |
+| 15 | Backend CI/CD security | AWAITING USER APPROVAL | Pending explicit approval |
 | 16 | Deployment compatibility and final verification | NOT STARTED | Pending |
 
 ## Phase 1 checkpoint
@@ -142,4 +143,12 @@ The backend uses safe messages and route templates in API errors. A server-gener
 
 The full Java 21 Maven run passed 87 tests with no failures or skips. A local Docker build and loopback smoke test verified response/log correlation without exposing synthetic header data. Gitleaks checks of source and staged changes found no leaks. Hosted monitoring, edge error behavior and full integration remain release checks. No frontend or deployment configuration changed. See the [test report](SECURITY_TEST_REPORT.md#phase-13--error-handling-logging-and-monitoring).
 
-This commit is the local Phase 13 checkpoint. Manual push and verification are pending. Phase 14 will consolidate automated security coverage and review remaining test gaps after approval.
+The Phase 13 checkpoint is verified on GitHub. Render continued to run the baseline.
+
+## Phase 14 checkpoint
+
+Added a repeatable Docker-based security test runner and shared isolated Spring test settings. Added seven automated checks for database registration and login, scalar validation, JWT rejection at the HTTP boundary, and authenticated receipt processing with real normalization and a mocked Groq boundary.
+
+All 94 tests passed, with no failures or skips. The production Docker build and isolated health smoke passed. Redacted source and staged scans found no secrets. The API, production application code and Dockerfile were unchanged. CI enforcement, hosted browser integration and the approved rollout remain pending. See the [test report](SECURITY_TEST_REPORT.md#phase-14--automated-security-testing).
+
+This commit is the local Phase 14 checkpoint. Manual push and verification are pending. Phase 15 will address backend GitHub Actions and build, test, secret, dependency and image scanning gates after approval.

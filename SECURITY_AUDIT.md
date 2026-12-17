@@ -159,3 +159,11 @@ The unrefreshed Alpine 3.24 base still contained 39 package/advisory matches. Th
 | BE-12 | Medium | The broad handler in `exception/GlobalExceptionHandler.java` accepted arbitrary argument-error messages. API handlers and filters echoed raw request paths. Unexpected errors had no application correlation or structured diagnostic. | **FIXED AND VERIFIED** in the backend candidate. `exception/ApiError.java` builds responses with known route templates, safe messages and no-store. Trusted client validation still returns 400. Unexpected failures return a generic 500, and transient database failures return a generic 503. `security/ApiRequestFilter.java` creates an independent request ID, and `security/SecurityEvents.java` emits fixed JSON event names with bounded sampling. Tests covered header spoofing with synthetic values, private data redaction, missing and denied routes, health and unavailable Actuator paths. |
 
 The API error envelope, bearer challenges and rate-limit retry headers are preserved. Existing no-op owner-scoped deletes still give their normal response and do not reveal whether another account owns a record. Render edge errors and container rejections before Spring Security can have a separate response format. Hosted log ingestion and alert delivery remain release checks.
+
+## Phase 14 verification
+
+| ID | Status | Evidence and remaining work |
+| --- | --- | --- |
+| BE-14 | PARTIALLY FIXED | The backend now has a repeatable security test runner that creates a digest-pinned MongoDB replica set on host loopback, verifies fresh Surefire reports with zero skips, and stops the fixture. New tests cover real MongoDB registration and login, bearer rejection at the HTTP filter, scalar request validation and unchanged account records, and the receipt workflow through real image normalization with a mocked provider. Hosted CI enforcement remains Phase 15 work. |
+
+Spring integration tests override runtime signing and provider configuration with local test settings. The authorization suite targets its own namespace in the disposable database. Docker and Maven verification ran locally. The [coverage matrix and results](SECURITY_TEST_REPORT.md#phase-14--automated-security-testing) record the checks and their boundaries.
