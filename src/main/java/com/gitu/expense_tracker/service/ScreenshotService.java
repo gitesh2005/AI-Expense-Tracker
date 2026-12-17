@@ -3,6 +3,8 @@ package com.gitu.expense_tracker.service;
 import com.gitu.expense_tracker.dto.ExpenseAmount;
 import com.gitu.expense_tracker.dto.JsonText;
 import com.gitu.expense_tracker.exception.AiUnavailableException;
+import com.gitu.expense_tracker.exception.InvalidInputException;
+import com.gitu.expense_tracker.security.SecurityEvents;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -55,7 +57,8 @@ public class ScreenshotService {
         } catch (GroqClient.Unavailable ignored) {
             throw new AiUnavailableException();
         } catch (GroqClient.InvalidOutput | JacksonException ignored) {
-            throw new IllegalArgumentException("Could not extract valid expense details. Try a different screenshot.");
+            SecurityEvents.AI_PROCESSING_FAILED.record();
+            throw new InvalidInputException("Could not extract valid expense details. Try a different screenshot.");
         }
     }
 

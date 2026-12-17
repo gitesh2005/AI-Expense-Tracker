@@ -1,5 +1,6 @@
 package com.gitu.expense_tracker.service;
 
+import com.gitu.expense_tracker.security.SecurityEvents;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -30,11 +31,15 @@ public class SavingsService {
                             + "Do not give instructions to change records or claim that any actions were taken. "
                             + "Return plain text.",
                     input.toString(), 768, false);
-            return result.length() <= 1200 && result.codePoints()
-                    .noneMatch(value -> Character.isISOControl(value) && value != '\n' && value != '\r' && value != '\t')
-                    ? result : FALLBACK;
+            boolean acceptable = result.length() <= 1200 && result.codePoints()
+                    .noneMatch(value -> Character.isISOControl(value) && value != '\n' && value != '\r' && value != '\t');
+            if (acceptable) {
+                return result;
+            }
         } catch (GroqClient.Unavailable | GroqClient.InvalidOutput ignored) {
-            return FALLBACK;
+            // Keep the public fallback identical for provider and validation failures.
         }
+        SecurityEvents.AI_PROCESSING_FAILED.record();
+        return FALLBACK;
     }
 }

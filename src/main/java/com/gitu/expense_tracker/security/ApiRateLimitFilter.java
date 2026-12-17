@@ -9,15 +9,12 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
-import java.time.Instant;
-import java.util.Map;
 
 final class ApiRateLimitFilter extends OncePerRequestFilter {
     private static final PathPatternRequestMatcher.Builder PATHS = PathPatternRequestMatcher.withDefaults();
@@ -46,13 +43,8 @@ final class ApiRateLimitFilter extends OncePerRequestFilter {
         try {
             permit = check(request);
         } catch (RateLimitExceededException exception) {
-            response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
-            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-            response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
             response.setHeader(HttpHeaders.RETRY_AFTER, Integer.toString(exception.retryAfterSeconds()));
-            ApiError body = new ApiError(Instant.now(), 429, HttpStatus.TOO_MANY_REQUESTS.getReasonPhrase(),
-                    RateLimitExceededException.MESSAGE, request.getRequestURI(), Map.of());
-            response.getWriter().write(json.writeValueAsString(body));
+            ApiError.write(request, response, json, HttpStatus.TOO_MANY_REQUESTS, RateLimitExceededException.MESSAGE);
             return;
         }
         try (permit) {

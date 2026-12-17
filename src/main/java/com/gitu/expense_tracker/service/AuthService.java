@@ -6,6 +6,7 @@ import com.gitu.expense_tracker.dto.RegisterRequest;
 import com.gitu.expense_tracker.dto.UserResponse;
 import com.gitu.expense_tracker.entity.User;
 import com.gitu.expense_tracker.exception.ConflictException;
+import com.gitu.expense_tracker.exception.InvalidInputException;
 import com.gitu.expense_tracker.exception.InvalidCredentialsException;
 import com.gitu.expense_tracker.repository.UserRepository;
 import com.gitu.expense_tracker.security.ApiRateLimits;
@@ -41,12 +42,12 @@ public class AuthService {
 
     public AuthResponse register(RegisterRequest request) {
         if (!canHashPassword(request.password())) {
-            throw new IllegalArgumentException("Password must be valid Unicode and at most 72 UTF-8 bytes");
+            throw new InvalidInputException("Password must be valid Unicode and at most 72 UTF-8 bytes");
         }
 
         String email = normalizeEmail(request.email());
         if (userRepository.existsByEmail(email)) {
-            throw new ConflictException("An account with this email already exists");
+            throw new ConflictException(ConflictException.Reason.DUPLICATE_ACCOUNT);
         }
 
         User user = new User();
@@ -56,7 +57,7 @@ public class AuthService {
         try {
             user = userRepository.save(user);
         } catch (DuplicateKeyException exception) {
-            throw new ConflictException("An account with this email already exists");
+            throw new ConflictException(ConflictException.Reason.DUPLICATE_ACCOUNT);
         }
         return responseFor(user);
     }

@@ -1,5 +1,7 @@
 package com.gitu.expense_tracker.controller;
 
+import com.gitu.expense_tracker.exception.InvalidInputException;
+
 import com.gitu.expense_tracker.dto.AuthResponse;
 import com.gitu.expense_tracker.dto.LoginRequest;
 import com.gitu.expense_tracker.dto.RegisterRequest;
@@ -25,7 +27,7 @@ public class AuthController {
     @PostMapping("/register")
     public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
         if (request == null) {
-            throw new IllegalArgumentException("Request body is required");
+            throw new InvalidInputException("Request body is required");
         }
         return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request));
     }
@@ -33,7 +35,7 @@ public class AuthController {
     @PostMapping("/login")
     public AuthResponse login(@Valid @RequestBody LoginRequest request) {
         if (request == null) {
-            throw new IllegalArgumentException("Request body is required");
+            throw new InvalidInputException("Request body is required");
         }
         return authService.login(request);
     }

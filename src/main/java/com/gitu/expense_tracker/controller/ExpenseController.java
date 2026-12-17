@@ -7,6 +7,7 @@ import com.gitu.expense_tracker.dto.ExpenseRequest;
 import com.gitu.expense_tracker.dto.ExpenseResponse;
 import com.gitu.expense_tracker.dto.MonthlyArchiveResponse;
 import com.gitu.expense_tracker.exception.ResourceNotFoundException;
+import com.gitu.expense_tracker.exception.InvalidInputException;
 import com.gitu.expense_tracker.repository.ExpenseRepository;
 import com.gitu.expense_tracker.repository.MonthlyArchiveRepository;
 import com.gitu.expense_tracker.security.UserPrincipal;
@@ -94,7 +95,7 @@ public class ExpenseController {
                                       @RequestHeader(name = "Idempotency-Key", required = false) String requestKey,
                                       @AuthenticationPrincipal UserPrincipal principal) {
         if (request == null) {
-            throw new IllegalArgumentException("Request body is required");
+            throw new InvalidInputException("Request body is required");
         }
         return ExpenseResponse.from(expenseCreationService.create(principal.id(), request, requestKey));
     }
@@ -150,13 +151,13 @@ public class ExpenseController {
                                              @AuthenticationPrincipal UserPrincipal principal) {
         List<MultipartFile> images = upload.getFiles("image");
         if (images.size() != 1 || upload.getMultiFileMap().size() != 1) {
-            throw new IllegalArgumentException("Upload exactly one receipt image");
+            throw new InvalidInputException("Upload exactly one receipt image");
         }
         Map<String, String> extracted = screenshotService.extractExpenseFromImage(images.getFirst());
 
         String description = extracted.get("description");
         if (description == null || description.isBlank() || description.length() > 200) {
-            throw new IllegalArgumentException("Description must be 1-200 characters");
+            throw new InvalidInputException("Description must be 1-200 characters");
         }
         ExpenseRequest request = new ExpenseRequest(description, ExpenseAmount.parse(extracted.get("amount")), null);
         return ExpenseResponse.from(expenseCreationService.createReceipt(principal.id(), request));
@@ -166,17 +167,17 @@ public class ExpenseController {
     public ExpenseResponse updateCategory(@PathVariable String id, @Valid @RequestBody CategoryUpdateRequest request,
                                           @AuthenticationPrincipal UserPrincipal principal) {
         if (request == null) {
-            throw new IllegalArgumentException("Request body is required");
+            throw new InvalidInputException("Request body is required");
         }
         requireRecordId(id);
         String category = request.category();
-        if (category == null || !ALLOWED_CATEGORIES.contains(category)) throw new IllegalArgumentException("Invalid category");
+        if (category == null || !ALLOWED_CATEGORIES.contains(category)) throw new InvalidInputException("Invalid category");
 
         Query ownedExpense = Query.query(Criteria.where("id").is(id).and("ownerId").is(principal.id()));
         Expense updated = mongo.findAndModify(ownedExpense, Update.update("category", category),
                 FindAndModifyOptions.options().returnNew(true), Expense.class);
         if (updated == null) {
-            throw new ResourceNotFoundException("Expense not found");
+            throw new ResourceNotFoundException();
         }
         return ExpenseResponse.from(updated);
     }
@@ -248,20 +249,20 @@ public class ExpenseController {
 
     private Pageable pageable(int page, int size, Sort sort) {
         if (page < 0) {
-            throw new IllegalArgumentException("Page must be zero or greater");
+            throw new InvalidInputException("Page must be zero or greater");
         }
         if (size < 1 || size > MAX_PAGE_SIZE) {
-            throw new IllegalArgumentException("Page size must be between 1 and " + MAX_PAGE_SIZE);
+            throw new InvalidInputException("Page size must be between 1 and " + MAX_PAGE_SIZE);
         }
         if ((long) page * size > MAX_PAGE_OFFSET) {
-            throw new IllegalArgumentException("Page offset must be at most " + MAX_PAGE_OFFSET);
+            throw new InvalidInputException("Page offset must be at most " + MAX_PAGE_OFFSET);
         }
         return PageRequest.of(page, size, sort);
     }
 
     private void requireRecordId(String id) {
         if (!RECORD_ID.matcher(id).matches()) {
-            throw new IllegalArgumentException("Invalid record ID");
+            throw new InvalidInputException("Invalid record ID");
         }
     }
 

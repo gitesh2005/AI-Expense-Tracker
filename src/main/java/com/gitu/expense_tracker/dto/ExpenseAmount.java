@@ -1,5 +1,7 @@
 package com.gitu.expense_tracker.dto;
 
+import com.gitu.expense_tracker.exception.InvalidInputException;
+
 import tools.jackson.core.JsonParser;
 import tools.jackson.databind.DeserializationContext;
 import tools.jackson.databind.deser.std.StdScalarDeserializer;
@@ -17,11 +19,11 @@ public final class ExpenseAmount {
 
     public static BigDecimal parse(String text) {
         if (text == null || !DECIMAL.matcher(text).matches()) {
-            throw new IllegalArgumentException(INVALID_AMOUNT);
+            throw new InvalidInputException(INVALID_AMOUNT);
         }
         BigDecimal value = new BigDecimal(text);
         if (value.signum() <= 0) {
-            throw new IllegalArgumentException(INVALID_AMOUNT);
+            throw new InvalidInputException(INVALID_AMOUNT);
         }
         return value;
     }

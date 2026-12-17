@@ -1,15 +1,20 @@
 package com.gitu.expense_tracker.exception;
 
+import com.gitu.expense_tracker.security.SecurityEvents;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.QueryTimeoutException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
@@ -17,22 +22,23 @@ import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
-import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+    private static final Set<String> VALIDATION_FIELDS = Set.of("email", "password", "description", "category", "amount");
 
     @ExceptionHandler(AiUnavailableException.class)
     public ResponseEntity<ApiError> handleAiUnavailable(HttpServletRequest request) {
+        SecurityEvents.AI_PROCESSING_FAILED.record();
         return error(HttpStatus.SERVICE_UNAVAILABLE, "Screenshot processing is temporarily unavailable", request, Map.of());
     }
 
     @ExceptionHandler(RateLimitExceededException.class)
     public ResponseEntity<ApiError> handleRateLimit(RateLimitExceededException exception, HttpServletRequest request) {
-        ApiError body = new ApiError(Instant.now(), 429, HttpStatus.TOO_MANY_REQUESTS.getReasonPhrase(),
-                RateLimitExceededException.MESSAGE, request.getRequestURI(), Map.of());
+        ApiError body = ApiError.from(request, HttpStatus.TOO_MANY_REQUESTS, RateLimitExceededException.MESSAGE, Map.of());
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                 .header(HttpHeaders.RETRY_AFTER, Integer.toString(exception.retryAfterSeconds()))
                 .header(HttpHeaders.CACHE_CONTROL, "no-store")
@@ -44,17 +50,15 @@ public class GlobalExceptionHandler {
                                                       HttpServletRequest request) {
         Map<String, String> fieldErrors = new LinkedHashMap<>();
         exception.getBindingResult().getFieldErrors()
-                .forEach(error -> fieldErrors.putIfAbsent(error.getField(), error.getDefaultMessage()));
+                .stream().filter(error -> VALIDATION_FIELDS.contains(error.getField()))
+                .forEach(error -> fieldErrors.putIfAbsent(error.getField(),
+                        error.isBindingFailure() || error.getDefaultMessage() == null ? "Invalid value" : error.getDefaultMessage()));
         return error(HttpStatus.BAD_REQUEST, "Validation failed", request, fieldErrors);
     }
 
     @ExceptionHandler(ConstraintViolationException.class)
-    public ResponseEntity<ApiError> handleConstraintViolation(ConstraintViolationException exception,
-                                                               HttpServletRequest request) {
-        Map<String, String> fieldErrors = new LinkedHashMap<>();
-        exception.getConstraintViolations().forEach(violation ->
-                fieldErrors.putIfAbsent(violation.getPropertyPath().toString(), violation.getMessage()));
-        return error(HttpStatus.BAD_REQUEST, "Validation failed", request, fieldErrors);
+    public ResponseEntity<ApiError> handleConstraintViolation(HttpServletRequest request) {
+        return error(HttpStatus.BAD_REQUEST, "Validation failed", request, Map.of());
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
@@ -63,16 +67,14 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(MissingServletRequestPartException.class)
-    public ResponseEntity<ApiError> handleMissingPart(MissingServletRequestPartException exception,
-                                                       HttpServletRequest request) {
-        return error(HttpStatus.BAD_REQUEST, "Required multipart field is missing: " + exception.getRequestPartName(),
+    public ResponseEntity<ApiError> handleMissingPart(HttpServletRequest request) {
+        return error(HttpStatus.BAD_REQUEST, "A required multipart field is missing",
                 request, Map.of());
     }
 
     @ExceptionHandler(MissingServletRequestParameterException.class)
-    public ResponseEntity<ApiError> handleMissingParameter(MissingServletRequestParameterException exception,
-                                                            HttpServletRequest request) {
-        return error(HttpStatus.BAD_REQUEST, "Required parameter is missing: " + exception.getParameterName(),
+    public ResponseEntity<ApiError> handleMissingParameter(HttpServletRequest request) {
+        return error(HttpStatus.BAD_REQUEST, "A required parameter is missing",
                 request, Map.of());
     }
 
@@ -92,8 +94,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
-    public ResponseEntity<ApiError> handleMethodNotSupported(HttpRequestMethodNotSupportedException exception,
-                                                             HttpServletRequest request) {
+    public ResponseEntity<ApiError> handleMethodNotSupported(HttpServletRequest request) {
         return error(HttpStatus.METHOD_NOT_ALLOWED, "HTTP method is not supported for this endpoint", request, Map.of());
     }
 
@@ -108,9 +109,19 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(ResourceNotFoundException.class)
-    public ResponseEntity<ApiError> handleNotFound(ResourceNotFoundException exception,
-                                                    HttpServletRequest request) {
-        return error(HttpStatus.NOT_FOUND, exception.getMessage(), request, Map.of());
+    public ResponseEntity<ApiError> handleExpenseNotFound(HttpServletRequest request) {
+        SecurityEvents.RESOURCE_UNAVAILABLE.record();
+        return error(HttpStatus.NOT_FOUND, "Expense not found", request, Map.of());
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ApiError> handleUnknownRoute(HttpServletRequest request) {
+        return error(HttpStatus.NOT_FOUND, "Resource not found", request, Map.of());
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ApiError> handleAccessDenied(HttpServletRequest request) {
+        return error(HttpStatus.FORBIDDEN, "You do not have permission to access this resource", request, Map.of());
     }
 
     @ExceptionHandler(ConflictException.class)
@@ -120,26 +131,30 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(InvalidCredentialsException.class)
-    public ResponseEntity<ApiError> handleInvalidCredentials(InvalidCredentialsException exception,
-                                                              HttpServletRequest request) {
-        return error(HttpStatus.UNAUTHORIZED, exception.getMessage(), request, Map.of());
+    public ResponseEntity<ApiError> handleInvalidCredentials(HttpServletRequest request) {
+        return error(HttpStatus.UNAUTHORIZED, InvalidCredentialsException.MESSAGE, request, Map.of());
     }
 
-    @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<ApiError> handleIllegalArgument(IllegalArgumentException exception,
+    @ExceptionHandler(InvalidInputException.class)
+    public ResponseEntity<ApiError> handleInvalidInput(InvalidInputException exception,
                                                            HttpServletRequest request) {
         return error(HttpStatus.BAD_REQUEST, exception.getMessage(), request, Map.of());
     }
 
+    @ExceptionHandler({DataAccessResourceFailureException.class, QueryTimeoutException.class})
+    public ResponseEntity<ApiError> handleDatabaseUnavailable(HttpServletRequest request) {
+        SecurityEvents.DATABASE_UNAVAILABLE.record();
+        return error(HttpStatus.SERVICE_UNAVAILABLE, ApiError.DATABASE_UNAVAILABLE, request, Map.of());
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiError> handleUnexpectedException(HttpServletRequest request) {
-        return error(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred", request, Map.of());
+        return error(HttpStatus.INTERNAL_SERVER_ERROR, ApiError.UNEXPECTED, request, Map.of());
     }
 
     private ResponseEntity<ApiError> error(HttpStatus status, String message, HttpServletRequest request,
                                            Map<String, String> fieldErrors) {
-        ApiError body = new ApiError(Instant.now(), status.value(), status.getReasonPhrase(), message,
-                request.getRequestURI(), fieldErrors);
-        return ResponseEntity.status(status).body(body);
+        return ResponseEntity.status(status).header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .body(ApiError.from(request, status, message, fieldErrors));
     }
 }

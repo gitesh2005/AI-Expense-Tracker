@@ -184,3 +184,13 @@ The baseline Alpine release was end-of-life, which limits scanner coverage. The 
 The Docker 29.9.3 build passed. The final container reported Temurin 21.0.13.1+2 on Alpine 3.24.4. It passed a local health check on a published loopback port with `PORT=18765`, and the protected expenses endpoint returned 401 without a bearer token. The container ran as a non-root user with a read-only root filesystem and writable `/tmp`. The image exposes only 8080/tcp, and its root-owned JAR is mode `0444`. Maven and javac were absent. A network-isolated Alpine smoke test decoded a synthetic WebP and normalized it to JPEG. Redacted Gitleaks checks of source and staged changes found zero matches.
 
 The Render service was inspected read-only. Candidate deployment, live frontend integration, and hosted TLS, ingress and runtime checks remain pending.
+
+## Phase 13 — Error handling, logging and monitoring
+
+Ran Java 21 Maven Wrapper `clean verify` with an isolated checkout, a disposable loopback MongoDB replica set, mocked Groq and synthetic credentials. The final run built the repackaged JAR and passed **87 tests with 0 failures and 0 skipped**. The four added HTTP tests cover server-generated IDs and CORS exposure, exception-message redaction, database failures in authentication and MVC, safe route templates, 403 and 404 responses, minimal health, and the unavailable Actuator environment route. Existing rate-limit and receipt regressions passed.
+
+Parsed the local JSON logs and observed all ten configured security event types. The runtime application events used the generated request ID. A direct AI service unit test emitted its event without an HTTP request context. The production JAR inventory contained no Actuator libraries.
+
+Docker built the candidate locally. A loopback container probe received a minimal health response and a 401 with a server-generated ID, then matched the same ID to the `INVALID_BEARER` and `AUTHENTICATION_REQUIRED` JSON events. A synthetic value supplied in the request URL and headers was absent from the error and logs. Gitleaks source and staged scans ran with full redaction and found no matches.
+
+No production writes, deployments, or log configuration changes were performed. Render log ingestion, access and retention, provider or edge errors, and hosted alerting have separate verification requirements.

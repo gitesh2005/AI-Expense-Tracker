@@ -15,7 +15,8 @@
 - Phase 9 checkpoint `3202935aaf1b4d0331209e083edef000fe73dd6b` was verified at the remote security branch tip after the manual push. Remote and local `main` remained at the baseline.
 - Phase 10 checkpoint `3df214a3958c5f8b85bc05f13ed7371d9948bfaa` was verified at the remote security branch tip after the manual push. Remote and local `main` remained at the baseline.
 - Phase 11 checkpoint `a481ba1b0e2e05e4391ff199a3b50db83eacd9f9` was verified at the remote security branch tip after the manual push. Remote and local `main` remained at the baseline.
-- Render's production service in My Workspace is linked to `main`. Its latest deployment record was live at the baseline. The ten most recent records contained no Phase 1–11 deployment.
+- Phase 12 checkpoint `1c911bfb637dc9d0b10dcecbb9a9f1b3ae215a44` was verified at the remote security branch tip after the manual push. Remote and local `main` remained at the baseline.
+- Render's production service in My Workspace is linked to `main`. Its latest deployment record was live at the baseline. The ten most recent records contained no Phase 1–12 deployment.
 - Frontend security phases are complete and their repository remains separate. Read the frontend integration documentation for compatibility before proposing API changes.
 
 | Phase | Scope | Status | Approval |
@@ -32,8 +33,8 @@
 | 10 | Screenshot and file-upload security | COMPLETED | Explicit approval received and repository changes verified |
 | 11 | Secrets and repository security | COMPLETED | Explicit approval received and repository changes verified |
 | 12 | Dependency and Docker security | COMPLETED | Explicit approval received and repository changes verified |
-| 13 | Error handling, logging and monitoring | AWAITING USER APPROVAL | Pending explicit approval |
-| 14 | Automated security testing | NOT STARTED | Pending |
+| 13 | Error handling, logging and monitoring | COMPLETED | Explicit approval received and repository changes verified |
+| 14 | Automated security testing | AWAITING USER APPROVAL | Pending explicit approval |
 | 15 | Backend CI/CD security | NOT STARTED | Pending |
 | 16 | Deployment compatibility and final verification | NOT STARTED | Pending |
 
@@ -133,4 +134,12 @@ Updated Spring Boot, POI and embedded Tomcat. Both Docker stages use patched, di
 
 Maven passed 83 tests with no failures or skips. The final Maven tree had no OSV matches, and Trivy reported zero vulnerability or secret matches in the final local runtime image. Local container checks verified Java, file permissions, a non-default Render-style port, protected 401 responses and receipt normalization. Hosted rollout, live integration, production image verification and branch protection remain release checks. See the [audit](SECURITY_AUDIT.md#phase-12-remediation) and [test report](SECURITY_TEST_REPORT.md#phase-12--dependency-and-docker-security).
 
-This commit is the local Phase 12 checkpoint. Manual push and verification are pending. Phase 13 will address safe API error handling, redacted logging and monitoring after approval.
+The Phase 12 checkpoint is verified on GitHub. Render continued to run the baseline.
+
+## Phase 13 checkpoint
+
+The backend uses safe messages and route templates in API errors. A server-generated request ID correlates responses and sampled JSON security events. The public health response is minimal, and the packaged backend contains no Actuator libraries.
+
+The full Java 21 Maven run passed 87 tests with no failures or skips. A local Docker build and loopback smoke test verified response/log correlation without exposing synthetic header data. Gitleaks checks of source and staged changes found no leaks. Hosted monitoring, edge error behavior and full integration remain release checks. No frontend or deployment configuration changed. See the [test report](SECURITY_TEST_REPORT.md#phase-13--error-handling-logging-and-monitoring).
+
+This commit is the local Phase 13 checkpoint. Manual push and verification are pending. Phase 14 will consolidate automated security coverage and review remaining test gaps after approval.

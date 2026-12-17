@@ -1,6 +1,7 @@
 package com.gitu.expense_tracker.service;
 
 import com.gitu.expense_tracker.exception.RateLimitExceededException;
+import com.gitu.expense_tracker.exception.InvalidInputException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -31,7 +32,7 @@ final class ReceiptImage {
 
     static byte[] normalize(MultipartFile file) {
         if (file == null || file.isEmpty()) {
-            throw new IllegalArgumentException("Image is required and must not be empty");
+            throw new InvalidInputException("Image is required and must not be empty");
         }
         requireSize(file.getSize());
         Format format = Format.fromMime(file.getContentType());
@@ -110,7 +111,7 @@ final class ReceiptImage {
         return bytes.toByteArray();
     }
 
-    private static final class InvalidImage extends IllegalArgumentException {
+    private static final class InvalidImage extends InvalidInputException {
         InvalidImage(String message) {
             super(message);
         }
@@ -127,7 +128,7 @@ final class ReceiptImage {
                     case "image/webp": return WEBP;
                 }
             }
-            throw new IllegalArgumentException("Only PNG, JPEG, and WebP images are supported");
+            throw new InvalidInputException("Only PNG, JPEG, and WebP images are supported");
         }
 
         void checkContainer(ByteBuffer bytes) {

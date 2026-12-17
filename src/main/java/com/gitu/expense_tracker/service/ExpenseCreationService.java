@@ -3,6 +3,7 @@ package com.gitu.expense_tracker.service;
 import com.gitu.expense_tracker.dto.ExpenseRequest;
 import com.gitu.expense_tracker.entity.Expense;
 import com.gitu.expense_tracker.exception.ConflictException;
+import com.gitu.expense_tracker.exception.InvalidInputException;
 import com.gitu.expense_tracker.repository.ExpenseRepository;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -33,7 +34,7 @@ public class ExpenseCreationService {
             return expenses.insert(manualExpense(ownerId, request));
         }
         if (!REQUEST_KEY.matcher(requestKey).matches()) {
-            throw new IllegalArgumentException("Idempotency-Key must be 1–128 letters, digits, underscores or hyphens");
+            throw new InvalidInputException("Idempotency-Key must be 1–128 letters, digits, underscores or hyphens");
         }
 
         String fingerprint = fingerprint(request);
@@ -75,7 +76,7 @@ public class ExpenseCreationService {
 
     private Expense validateReplay(Expense expense, String fingerprint) {
         if (!fingerprint.equals(expense.getCreateRequestFingerprint())) {
-            throw new ConflictException("Idempotency-Key was already used with a different expense");
+            throw new ConflictException(ConflictException.Reason.IDEMPOTENCY_CONFLICT);
         }
         return expense;
     }
