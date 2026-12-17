@@ -167,3 +167,20 @@ Ran Gitleaks 8.30.1 with full redaction on the staged diff, Docker build source,
 Local Docker 29.9.3 built both stages. A Docker context export contained 49 expected build inputs and omitted the synthetic local credentials, Git data, temporary outputs, and test files. Inspected builder and runtime layer paths and image metadata and history for local credential artifacts or build arguments. The wrapper's bundled Maven default settings file was identified separately. Builder and runtime app JARs were byte-identical. The packaged application scan found no matches, and the no-network container health check passed with a synthetic signing value absent from logs. This was an application secret review. Third-party dependency and base-image vulnerability checks remain Phase 12 work.
 
 No live MongoDB, Groq or Render settings were used in the tests. Hosted startup behavior and the historical hostname classification remain pending. The Render service and GitHub main remained on the existing production baseline when this phase started.
+
+## Phase 12 — Dependency and Docker security
+
+Ran Java 21 Maven Wrapper `clean verify` and the Maven Dependency Plugin `3.10.0:tree` in an isolated checkout with a disposable loopback MongoDB replica set and mock Groq. The final build passed **83 tests with 0 failures and 0 skipped** and produced the repackaged JAR. The regression suite includes XLSX correctness, auth and account isolation, HTTP behavior, multipart limits, and receipt formats. The correct Maven 3.9.16 download passed the pinned checksum and a deliberate wrong-checksum test exited 1.
+
+| Scan | Baseline | Final candidate |
+| --- | --- | --- |
+| OSV on the resolved Maven tree, all scopes | 121 coordinates, 21 package/advisory matches | 122 coordinates, 0 matches |
+| Trivy 0.77.0 runtime image, Java | 79 components, 21 matches | 80 components, 0 matches |
+| Trivy 0.77.0 runtime image, Alpine | 71 packages, 258 matches | 73 packages, 0 matches |
+| Trivy runtime image secrets | 0 matches | 0 matches |
+
+The baseline Alpine release was end-of-life, which limits scanner coverage. The first Alpine 3.24 image retained 39 OS-package matches. The final run scanned the signed in-release updates. The Trivy vulnerability DB timestamp was 2026-12-17 01:08 UTC. The Tomcat vendor bulletin also identified newer advisories beyond the initial OSV results. All embedded modules resolve to 11.0.30. Scanner results are snapshot evidence.
+
+The Docker 29.9.3 build passed. The final container reported Temurin 21.0.13.1+2 on Alpine 3.24.4. It passed a local health check on a published loopback port with `PORT=18765`, and the protected expenses endpoint returned 401 without a bearer token. The container ran as a non-root user with a read-only root filesystem and writable `/tmp`. The image exposes only 8080/tcp, and its root-owned JAR is mode `0444`. Maven and javac were absent. A network-isolated Alpine smoke test decoded a synthetic WebP and normalized it to JPEG. Redacted Gitleaks checks of source and staged changes found zero matches.
+
+The Render service was inspected read-only. Candidate deployment, live frontend integration, and hosted TLS, ingress and runtime checks remain pending.

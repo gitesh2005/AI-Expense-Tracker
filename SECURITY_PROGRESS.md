@@ -14,7 +14,8 @@
 - Phase 8 checkpoint `d3761babea2ccb71516b8813efad85c178ed0416` was verified at the remote security branch tip after the manual push. Remote and local `main` remained at the baseline.
 - Phase 9 checkpoint `3202935aaf1b4d0331209e083edef000fe73dd6b` was verified at the remote security branch tip after the manual push. Remote and local `main` remained at the baseline.
 - Phase 10 checkpoint `3df214a3958c5f8b85bc05f13ed7371d9948bfaa` was verified at the remote security branch tip after the manual push. Remote and local `main` remained at the baseline.
-- Render's production service in My Workspace is linked to `main`. Its latest deployment record was live at the baseline. The ten most recent records contained no Phase 1–10 deployment.
+- Phase 11 checkpoint `a481ba1b0e2e05e4391ff199a3b50db83eacd9f9` was verified at the remote security branch tip after the manual push. Remote and local `main` remained at the baseline.
+- Render's production service in My Workspace is linked to `main`. Its latest deployment record was live at the baseline. The ten most recent records contained no Phase 1–11 deployment.
 - Frontend security phases are complete and their repository remains separate. Read the frontend integration documentation for compatibility before proposing API changes.
 
 | Phase | Scope | Status | Approval |
@@ -30,8 +31,8 @@
 | 9 | Groq AI security | COMPLETED | Explicit approval received and repository changes verified |
 | 10 | Screenshot and file-upload security | COMPLETED | Explicit approval received and repository changes verified |
 | 11 | Secrets and repository security | COMPLETED | Explicit approval received and repository changes verified |
-| 12 | Dependency and Docker security | AWAITING USER APPROVAL | Pending explicit approval |
-| 13 | Error handling, logging and monitoring | NOT STARTED | Pending |
+| 12 | Dependency and Docker security | COMPLETED | Explicit approval received and repository changes verified |
+| 13 | Error handling, logging and monitoring | AWAITING USER APPROVAL | Pending explicit approval |
 | 14 | Automated security testing | NOT STARTED | Pending |
 | 15 | Backend CI/CD security | NOT STARTED | Pending |
 | 16 | Deployment compatibility and final verification | NOT STARTED | Pending |
@@ -124,4 +125,12 @@ Added a value-free backend environment template, Git ignore rules for local cred
 
 Maven passed 83 tests with no failures or skips on loopback-only test infrastructure. Startup probes verified candidate log redaction. The historical placeholder connection string in BE-R04 retains endpoint metadata requiring private owner classification. No production settings, data, credentials or Git history changed. See the [test report](SECURITY_TEST_REPORT.md#phase-11--secrets-and-repository-security).
 
-This commit is the local Phase 11 checkpoint. Manual push and verification are pending. Phase 12 will review Maven advisories, base images, and the container build chain after approval.
+The Phase 11 checkpoint is verified on GitHub. Render continued to run the baseline.
+
+## Phase 12 checkpoint
+
+Updated Spring Boot, POI and embedded Tomcat. Both Docker stages use patched, digest-pinned Temurin 21 on Alpine 3.24 and apply signed OS updates. The image has a non-root runtime and root-owned read-only application JAR. Maven Wrapper downloads are checksum-verified.
+
+Maven passed 83 tests with no failures or skips. The final Maven tree had no OSV matches, and Trivy reported zero vulnerability or secret matches in the final local runtime image. Local container checks verified Java, file permissions, a non-default Render-style port, protected 401 responses and receipt normalization. Hosted rollout, live integration, production image verification and branch protection remain release checks. See the [audit](SECURITY_AUDIT.md#phase-12-remediation) and [test report](SECURITY_TEST_REPORT.md#phase-12--dependency-and-docker-security).
+
+This commit is the local Phase 12 checkpoint. Manual push and verification are pending. Phase 13 will address safe API error handling, redacted logging and monitoring after approval.
