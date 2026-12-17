@@ -178,3 +178,9 @@ git -C "D:\Ai-Expense-Tracker\AI-Expense-Tracker" push origin refs/heads/securit
 ```
 
 Phase 16 is the last audit phase. The next verification step is an explicitly approved rehearsal against isolated hosted infrastructure with synthetic accounts. Production merge, deployment, cloud changes and credential rotation need separate approval.
+
+## Final remediation roadmap
+
+The Phase 16 manual push and exact hosted CI now stand verified at backend `7e65a7b6187ed8135f4de81420e84a10c9966e78`. The matched frontend checkpoint remains `8fa610812993672530e07abc760ee86798c6f51c`. Both `main` refs remain at their baselines. [Backend CI](https://github.com/gitesh2005/AI-Expense-Tracker/actions/runs/50019994796) · [Frontend CI](https://github.com/gitesh2005/AI-Expense-Tracker-Frontend/actions/runs/49760108550)
+
+Final Phase 1 read-only verification and the staging plan are recorded in [FINAL_HARDENING_PROGRESS.md](FINAL_HARDENING_PROGRESS.md). Its status is PARTIALLY COMPLETED because private dashboard evidence, the live database identity and backup and restore evidence remain open. Final Phase 2 requires explicit approval of the staging scope. Production remains on hold.
