@@ -1,6 +1,6 @@
 # Frontend integration contract
 
-This contract describes the backend candidate through Phase 13 and reflects the completed frontend security documentation. The backend base URL is `https://ai-expense-tracker-ow9p.onrender.com`. The frontend production origin is `https://ai-expense-tracker-frontend.netlify.app`. Hosted behavior and full browser integration remain release gates.
+This contract describes the backend candidate through Phase 16. The reviewed frontend security revision is `8fa610812993672530e07abc760ee86798c6f51c`. The backend base URL is `https://ai-expense-tracker-ow9p.onrender.com`. The frontend production origin is `https://ai-expense-tracker-frontend.netlify.app`. Authenticated hosted integration remains a release gate.
 
 ## API
 
@@ -53,3 +53,7 @@ The server sends a freshly encoded JPEG to Groq and may subsample images above 6
 The existing authenticated receipt upload still saves one expense and returns the documented expense shape. Preview before persistence requires a separately approved frontend and backend transition. Keep the UI clear that the current preview opens after the save.
 
 Before a production merge, verify the approved frontend against a backend candidate using synthetic accounts and isolated persistence. Cover registration, login and expiration, two-account isolation, date and decimal handling, archive and export, receipt and insight workflows, CORS including error responses, and browser visibility of rate-limit headers. Record the candidate revision and results. Coordinate any incompatible API change before either repository adopts it.
+
+The frontend's supported local integration mode uses its development proxy with `VITE_API_BASE_URL=/api` and an explicitly assigned isolated backend target. Changing `VITE_API_BASE_URL` alone in a production preview does not authorize a different API origin. A separate hosted production-build rehearsal requires an approved staging-origin strategy. The backend names the exported file `expenses.xlsx`, and the frontend gives the browser download a date-stamped filename.
+
+Phase 16 exercised both candidates in Chromium with the built backend image and a disposable MongoDB replica set. Registration, current and historical login, account switching, backend-issued token expiry, exact decimal values, category edits, XLSX downloads and transactional archives worked. Direct browser requests confirmed allowed and denied origins, correlation and no-store locally. With Groq disabled, the frontend displayed safe insights and receipt errors, and the receipt request made no expense write. Hosted browser integration and live Groq success remain required before merge. [Verification evidence](SECURITY_TEST_REPORT.md#phase-16--deployment-compatibility-and-final-verification)

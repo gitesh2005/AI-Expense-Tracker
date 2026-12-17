@@ -18,7 +18,8 @@
 - Phase 12 checkpoint `1c911bfb637dc9d0b10dcecbb9a9f1b3ae215a44` was verified at the remote security branch tip after the manual push. Remote and local `main` remained at the baseline.
 - Phase 13 checkpoint `cea9a33495376379ad9f2303e11079a3d495e1dd` was verified at the remote security branch tip after the manual push. Remote and local `main` remained at the baseline.
 - Phase 14 checkpoint `5eb0f98ce12ce46510322bdbe91beaea026e3029` was verified at the remote security branch tip after the manual push. Remote and local `main` remained at the baseline.
-- Render's production service in My Workspace is linked to `main`. Its latest deployment record was live at the baseline. The ten most recent records contained no Phase 1–14 deployment.
+- Phase 15 checkpoint `a8e8a7bb7713b6e7ed39732bcdd36364638595a9` was verified at the remote security branch tip. [Exact GitHub-hosted CI run](https://github.com/gitesh2005/AI-Expense-Tracker/actions/runs/49988578469)
+- Render's production service in My Workspace follows `main`. Its latest live deployment stayed at the baseline, and the ten most recent records contained no security-branch deployment.
 - Frontend security phases are complete and their repository remains separate. Read the frontend integration documentation for compatibility before proposing API changes.
 
 | Phase | Scope | Status | Approval |
@@ -37,8 +38,8 @@
 | 12 | Dependency and Docker security | COMPLETED | Explicit approval received and repository changes verified |
 | 13 | Error handling, logging and monitoring | COMPLETED | Explicit approval received and repository changes verified |
 | 14 | Automated security testing | COMPLETED | Explicit approval received and repository changes verified |
-| 15 | Backend CI/CD security | COMPLETED | Explicit approval received and repository configuration verified locally |
-| 16 | Deployment compatibility and final verification | AWAITING USER APPROVAL | Pending explicit approval |
+| 15 | Backend CI/CD security | COMPLETED | Approved, pushed and exact hosted CI verified. Required-check enforcement is a release gate |
+| 16 | Deployment compatibility and final verification | PARTIALLY COMPLETED | Approved and local verification complete. Hosted integration needs separate approval and access |
 
 ## Phase 1 checkpoint
 
@@ -158,6 +159,22 @@ The Phase 14 checkpoint is verified on GitHub. Render continued to run the basel
 
 Added a read-only GitHub Actions workflow for backend pushes and pull requests, and weekly Maven, Docker and GitHub Actions Dependabot updates. The workflow runs the full local-fixture suite, redacted Git secret scanning, resolved Maven dependency scanning and a local Docker build and scan. It contains no deployment steps.
 
-Actionlint and Dependabot schema validation passed. Maven passed 94 tests with no failures or skips. Local Gitleaks and both Trivy gates passed. The Maven scan also rejected a disposable known-vulnerable inventory fixture. GitHub-hosted execution and branch-protection enforcement remain pending. No source code, frontend, production systems, or deployment settings changed. See the [test report](SECURITY_TEST_REPORT.md#phase-15--backend-cicd-security).
+Actionlint and Dependabot schema validation passed. Maven passed 94 tests with no failures or skips. Local Gitleaks and both Trivy gates passed. The Maven scan also rejected a disposable known-vulnerable inventory fixture. See the [test report](SECURITY_TEST_REPORT.md#phase-15--backend-cicd-security).
 
-This commit is the local Phase 15 checkpoint. Manual push and verification are pending. Phase 16 will review deployment compatibility, the frontend contract and remaining release gates after approval.
+The manual Phase 15 push was verified on GitHub. All hosted CI steps passed. Backend and frontend `main` and Render production remained at their baselines. GitHub reports backend `main` as unprotected.
+
+## Phase 16 checkpoint
+
+Resumed the interrupted verification with the tested backend source at `a8e8a7bb7713b6e7ed39732bcdd36364638595a9` and the read-only frontend security commit at `8fa610812993672530e07abc760ee86798c6f51c`. The frontend repository, backend runtime code, and cloud settings were left intact. Phase 16 updates six documentation files. The local Phase 16 checkpoint is the commit containing this entry. The last verified remote security tip before its manual push is `a8e8a7bb7713b6e7ed39732bcdd36364638595a9`.
+
+Maven `verify` passed 94 tests, including 20 MongoDB-backed tests, with zero failures and skips. The local production Docker image built and ran as a non-root user. Trivy found zero vulnerability and secret matches. Gitleaks found zero matches in 32 reachable commits, backend source, frontend production assets and the Phase 16 staged documentation. Frontend lint, production build and npm advisory audit passed. Six isolated Chromium workflow checkpoints passed, including registration, legacy BCrypt login, financial operations, account isolation, receipt and insight fallback, and expiry.
+
+The release remains on hold. Public Render health and CORS preflight probes timed out from the verification environment. Authenticated hosted integration, real Groq calls, Atlas identity and network restrictions, recovery and indexes, branch rules, and production alert delivery remain open. The [release report](SECURITY_RELEASE_REPORT.md) preserves the full finding inventory and dispositions. The [test report](SECURITY_TEST_REPORT.md#phase-16--deployment-compatibility-and-final-verification) records test scope. The [deployment runbook](DEPLOYMENT_SECURITY.md#phase-16-release-sequence-and-rollback) gives the release gates and rollback sequence.
+
+Pending Git operation is the user-run manual push. After confirmation, verify the Phase 16 commit and its hosted run, check both `main` baselines and review Render deployment history again.
+
+```powershell
+git -C "D:\Ai-Expense-Tracker\AI-Expense-Tracker" push origin refs/heads/security/backend-hardening:refs/heads/security/backend-hardening
+```
+
+Phase 16 is the last audit phase. The next verification step is an explicitly approved rehearsal against isolated hosted infrastructure with synthetic accounts. Production merge, deployment, cloud changes and credential rotation need separate approval.

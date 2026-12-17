@@ -219,4 +219,22 @@ Local Docker built the production image and passed a network-isolated health smo
 | Maven dependency scan | CycloneDX 2.9.3 generated 122 components, including JUnit test scope. The pinned Trivy 0.77.0 gate reported zero High or Critical findings. An isolated SBOM containing only known-vulnerable package metadata exited 1 as expected. Trivy warned that it does not consume several SBOM digest algorithms. This gate matches vulnerability data against package coordinates and versions. |
 | Runtime image gate | Docker built the backend image locally. The pinned Trivy gate passed for the Alpine runtime and Java archive with zero High or Critical vulnerability findings and no matching secret findings. |
 
-Local validation exercised the workflow commands and scanner policy. GitHub's hosted runner has yet to execute this workflow. The Phase 15 push should exercise it before the check is required for merges. No image was published, no production credentials were used, and Render was inspected read-only.
+GitHub Actions run `49988578469`, job `154086451285`, passed every step for exact commit `a8e8a7bb7713b6e7ed39732bcdd36364638595a9`. No image was published. Render was inspected read-only. [Hosted CI run](https://github.com/gitesh2005/AI-Expense-Tracker/actions/runs/49988578469) · [Job detail](https://github.com/gitesh2005/AI-Expense-Tracker/actions/runs/49988578469/job/154086451285)
+
+## Phase 16 — Deployment compatibility and final verification
+
+The baseline for runtime verification is backend `a8e8a7b` and frontend `8fa6108`. Phase 16 changes documentation only.
+
+| Verification | Result |
+| --- | --- |
+| `pwsh -File ./scripts/test-security.ps1` with Java 21, Maven Wrapper and a digest-pinned MongoDB 8.0 replica set | Maven `verify` passed. **94 passed, 0 failed, 0 skipped**, including 20 MongoDB-backed tests. JAR SHA-256 `e474628b7c0a609966a655629ab301628ab98fed1b9f54c38b935eb922552e7d`. |
+| Docker production build and isolated runtime | Built and started Linux/amd64 as non-root user `app`. Local image index `sha256:0c9fd8ecd1714778e76f51b74410632496294424a4aca1191f1223a9e5ec48f8`. The browser workflow used this image with a disposable database and synthetic accounts. |
+| Redacted Gitleaks history, source, staged documentation and frontend bundle checks | **0 findings** across 32 reachable backend commits, backend source, staged Phase 16 documentation, and frontend production assets. Historical infrastructure metadata from Phase 11 remains documented. |
+| Trivy image scan and frontend `npm audit --json` | **0 vulnerability or secret findings** in the backend image. Trivy inventoried 73 Alpine and 80 Java packages. The frontend advisory audit returned zero findings across all severities. |
+| Frontend ESLint and `npm run build` at the exact security commit | Both passed. Vite emitted a non-blocking warning for a minified chunk over 500 kB. The configured production API URL resolves to the existing Render origin in the build. |
+| Isolated Chromium frontend and backend compatibility | **6 workflow checkpoints passed.** The frontend used its development proxy for the API and made additional direct cross-origin browser requests to the isolated image. See coverage below. |
+| Public Render health and CORS probes | Read-only HTTPS requests timed out from this verification environment. No conclusion about production availability or hosted candidate CORS can be drawn from those probes. |
+
+Chromium verified browser registration and login, bearer storage in the active tab, an allowed origin and a denied origin, response correlation and no-store, invalid-date handling, expense creation, categorization fallback, an exact decimal amount, edit and XLSX export. It also verified receipt failure without a write and safe insight fallback with the provider disabled. Both a historical BCrypt account and a historical numeric expense remained usable. The test checked account switching, cross-account update denial, transactional archive, archive deletion and expiry using the browser clock with a backend-issued token. The full Maven suite also covered rate limits, request normalization, successful receipt persistence with a mocked provider, and transaction rollback.
+
+Hosted staging, live provider success, Atlas runtime identity and indexes, dashboard alerts, and cross-browser workflows against hosted candidates remain unverified. The completed Chromium run exercised the real candidate image and disposable MongoDB. No project repository was modified on the frontend side, and no production accounts or data were accessed.

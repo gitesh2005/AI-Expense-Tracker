@@ -172,6 +172,16 @@ Spring integration tests override runtime signing and provider configuration wit
 
 | ID | Severity | Previous behavior | Current status and evidence |
 | --- | --- | --- | --- |
-| BE-14 | Low | The backend repository had no tracked GitHub Actions workflow or dependency update configuration. Full verification required a manual local run. | **PARTIALLY FIXED.** The candidate defines the full Maven and replica-set tests, Git secret scanning, Maven SBOM scanning, and a local runtime build and scan. The workflow uses read-only permissions, immutable action and scanner pins, and ordinary pull-request triggers. Dependabot is configured for the three backend ecosystems. Local commands and lint passed. Hosted execution and required-check protection remain to be verified. |
+| BE-14 | Low | The backend repository had no tracked GitHub Actions workflow or dependency update configuration. Full verification required a manual local run. | **PARTIALLY FIXED.** The candidate defines the full Maven and replica-set tests, Git secret scanning, Maven SBOM scanning, and a local runtime build and scan. The workflow uses read-only permissions, immutable action and scanner pins, and ordinary pull-request triggers. Dependabot is configured for the three backend ecosystems. Local commands and lint passed. See the Phase 16 entry for hosted results. |
 
-Version updates and checks do not change Render settings. Before the final release, record a successful hosted run and verify that branch protection enforces the backend check. [Deployment runbook](DEPLOYMENT_SECURITY.md#backend-cicd--phase-15)
+The workflow leaves Render settings intact. Before the final release, verify that branch protection enforces the backend check. [Deployment runbook](DEPLOYMENT_SECURITY.md#backend-cicd--phase-15)
+
+## Phase 16 release verification
+
+| ID | Status | Verification and remaining work |
+| --- | --- | --- |
+| BE-14, BE-R03 | PARTIALLY FIXED | The exact Phase 15 hosted workflow passed Maven, Git secret scanning, the Maven SBOM gate and the Docker build and scan. GitHub reported backend `main` as unprotected. Verify enforcement of required backend checks through separately approved repository settings. |
+| BE-R01 | MANUAL ACTION REQUIRED | Read-only Atlas metadata confirmed MongoDB 8.0 on Atlas Free, a wildcard network entry, and both an elevated legacy account and a database-scoped account. Confirm the deployed runtime account, restrict ingress, and verify production indexes and a tested restore before rollout. The local transaction checks used a pinned MongoDB 8.0 replica set with synthetic data. |
+| BE-R02 | BLOCKED | Render remains on the baseline commit without a security branch deployment in the latest ten records. Chromium exercised both approved candidates with a disposable local backend. Live health and CORS probes timed out from the verification environment. Authenticated hosted workflow, ingress behavior, effective provider configuration and log delivery still need isolated staging and approval. |
+
+See the [final finding table](SECURITY_RELEASE_REPORT.md#findings-and-verification) for the consolidated dispositions. The findings and tests apply to the candidate. Production remains on the baseline.
