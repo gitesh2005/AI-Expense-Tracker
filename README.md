@@ -27,7 +27,11 @@ inactivity can take 30–60 seconds while it wakes up.
    `JWT_EXPIRATION_SECONDS` defaults to 3600 and accepts 1 through 86400 seconds.
    To enable Groq, set its private `GROQ_API_KEY` and set `GROQ_API_URL` to
    `https://api.groq.com/openai/v1/chat/completions`. Choose optional model
-   overrides with `GROQ_MODEL` and `GROQ_SCREENSHOT_MODEL`.
+   overrides with `GROQ_MODEL` and `GROQ_SCREENSHOT_MODEL`. See
+   [the backend environment template](.env.example) for variable names.
+   Spring Boot reads the process environment. Leave optional variables unset
+   when using their defaults. Keep real values in your local secret store or
+   Render's runtime environment.
 4. Leave `CORS_ALLOWED_ORIGINS` unset for the default frontend origins, or set
    a comma-separated list of exact trusted origins. Render defaults to the
    deployed Netlify frontend, and local runs also allow Vite on localhost.

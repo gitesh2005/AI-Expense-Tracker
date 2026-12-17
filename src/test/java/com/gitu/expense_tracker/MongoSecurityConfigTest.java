@@ -48,6 +48,16 @@ class MongoSecurityConfigTest {
                         .getFailure().hasRootCauseMessage("Remote MongoDB requires TLS and database authentication"));
     }
 
+    @Test
+    void invalidDriverOptionsFailStartupWithASafeRootCause() {
+        new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(MongoAutoConfiguration.class))
+                .withUserConfiguration(MongoSecurityConfig.class)
+                .withPropertyValues("spring.mongodb.uri=mongodb://127.0.0.1:1/test?connectTimeoutMS=fixture-marker")
+                .run(context -> assertThat(context).hasFailed()
+                        .getFailure().hasRootCauseMessage("MongoDB connection configuration is invalid"));
+    }
+
     private void check(MongoClientSettings.Builder builder) {
         config.verifyMongoConnectionSecurity().customize(builder);
     }

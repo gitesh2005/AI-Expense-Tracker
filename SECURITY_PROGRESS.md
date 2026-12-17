@@ -13,7 +13,8 @@
 - Phase 7 checkpoint `e53122c2061bdc26e3c1abbbbc3944a1696e45f0` was verified at the remote security branch tip after the manual push. Remote and local `main` remained at the baseline.
 - Phase 8 checkpoint `d3761babea2ccb71516b8813efad85c178ed0416` was verified at the remote security branch tip after the manual push. Remote and local `main` remained at the baseline.
 - Phase 9 checkpoint `3202935aaf1b4d0331209e083edef000fe73dd6b` was verified at the remote security branch tip after the manual push. Remote and local `main` remained at the baseline.
-- Render's production service in My Workspace is linked to `main`. Its latest deployment record was live at the baseline. The ten most recent records contained no Phase 1–9 deployment.
+- Phase 10 checkpoint `3df214a3958c5f8b85bc05f13ed7371d9948bfaa` was verified at the remote security branch tip after the manual push. Remote and local `main` remained at the baseline.
+- Render's production service in My Workspace is linked to `main`. Its latest deployment record was live at the baseline. The ten most recent records contained no Phase 1–10 deployment.
 - Frontend security phases are complete and their repository remains separate. Read the frontend integration documentation for compatibility before proposing API changes.
 
 | Phase | Scope | Status | Approval |
@@ -28,8 +29,8 @@
 | 8 | CORS, HTTPS, CSRF and HTTP security | COMPLETED | Explicit approval received and repository changes verified |
 | 9 | Groq AI security | COMPLETED | Explicit approval received and repository changes verified |
 | 10 | Screenshot and file-upload security | COMPLETED | Explicit approval received and repository changes verified |
-| 11 | Secrets and repository security | AWAITING USER APPROVAL | Pending explicit approval |
-| 12 | Dependency and Docker security | NOT STARTED | Pending |
+| 11 | Secrets and repository security | COMPLETED | Explicit approval received and repository changes verified |
+| 12 | Dependency and Docker security | AWAITING USER APPROVAL | Pending explicit approval |
 | 13 | Error handling, logging and monitoring | NOT STARTED | Pending |
 | 14 | Automated security testing | NOT STARTED | Pending |
 | 15 | Backend CI/CD security | NOT STARTED | Pending |
@@ -115,4 +116,12 @@ The existing bearer-authenticated receipt endpoint accepts exactly one uploaded 
 
 The Java 21 Maven build and local regressions are recorded in the [test report](SECURITY_TEST_REPORT.md#phase-10--screenshot-and-file-upload-security). BE-06 is fixed locally. Staging browser uploads, Groq extraction quality, retention, deployed memory behavior, and the container build remain release checks. Previously open Atlas, deployment, and repository history items remain in the [findings inventory](SECURITY_AUDIT.md). The frontend and production systems were untouched.
 
-This commit is the local Phase 10 checkpoint. Manual push and verification are pending. Phase 11 will cover current and historical backend secrets and repository protections after approval.
+The Phase 10 checkpoint is verified on GitHub. Render continued to run the baseline.
+
+## Phase 11 checkpoint
+
+Added a value-free backend environment template, Git ignore rules for local credential files, and a restricted Docker context with explicit production copies. MongoDB parse failures now carry a generic startup message, and URI-parser warnings are disabled to keep configured URI fragments out of logs. Runtime variable names and API behavior were preserved.
+
+Maven passed 83 tests with no failures or skips on loopback-only test infrastructure. Startup probes verified candidate log redaction. The historical placeholder connection string in BE-R04 retains endpoint metadata requiring private owner classification. No production settings, data, credentials or Git history changed. See the [test report](SECURITY_TEST_REPORT.md#phase-11--secrets-and-repository-security).
+
+This commit is the local Phase 11 checkpoint. Manual push and verification are pending. Phase 12 will review Maven advisories, base images, and the container build chain after approval.
