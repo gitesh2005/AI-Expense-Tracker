@@ -43,7 +43,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @IsolatedSecurityTest
 class ReceiptWorkflowTest {
-    private static final String ROUTE = "/api/expenses/from-screenshot";
+    private static final String ROUTE = "/api/expenses/receipt-preview";
     private static final String ACCOUNT = "receipt-test-account";
     private static final String JPEG_DATA_URL = "data:image/jpeg;base64,";
 
@@ -76,22 +76,18 @@ class ReceiptWorkflowTest {
     }
 
     @Test
-    void normalizesWebpAndReturnsTheSavedReceiptForTheAuthenticatedOwner() throws Exception {
+    void normalizesWebpAndReturnsAnUnsavedDraft() throws Exception {
         when(groq.enabled()).thenReturn(true);
         when(groq.complete(anyString(), anyString(), any(), eq(500), eq(true)))
                 .thenReturn("{\"description\":\"Lunch fixture\",\"amount\":9.25}");
-        when(expenses.insert(any(Expense.class))).thenAnswer(call -> {
-            Expense saved = call.getArgument(0);
-            saved.setId("saved-receipt");
-            return saved;
-        });
+
         mvc.perform(multipart(ROUTE).file(receipt()).header(HttpHeaders.AUTHORIZATION, bearer)
                         .param("ownerId", "another-test-account"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value("saved-receipt"))
+                .andExpect(jsonPath("$.id").doesNotExist())
                 .andExpect(jsonPath("$.description").value("Lunch fixture"))
                 .andExpect(jsonPath("$.amount").value(9.25))
-                .andExpect(jsonPath("$.category").value("Food"))
+                .andExpect(jsonPath("$.category").doesNotExist())
                 .andExpect(jsonPath("$.expenseDate").isString())
                 .andExpect(jsonPath("$.ownerId").doesNotExist());
 
@@ -101,10 +97,7 @@ class ReceiptWorkflowTest {
         assertTrue(data.startsWith(JPEG_DATA_URL));
         byte[] jpeg = Base64.getDecoder().decode(data.substring(JPEG_DATA_URL.length()));
         assertEquals(1, ImageIO.read(new ByteArrayInputStream(jpeg)).getWidth());
-        var written = ArgumentCaptor.forClass(Expense.class);
-        verify(expenses).insert(written.capture());
-        assertEquals(ACCOUNT, written.getValue().getOwnerId());
-        assertEquals(new BigDecimal("9.25"), written.getValue().getAmount());
+        verifyNoInteractions(expenses);
     }
 
     @Test

@@ -395,7 +395,7 @@ class ExpenseAuthorizationTest {
     }
 
     @Test
-    void manualAndReceiptCreationUseVerifiedOwnerAndServerIssuedIds() throws Exception {
+    void manualCreationUsesVerifiedOwnerAndReceiptPreviewNeverWrites() throws Exception {
         when(categoryService.categorize(any(String.class))).thenReturn("Other");
         when(screenshotService.extractExpenseFromImage(any(MultipartFile.class)))
                 .thenReturn(Map.of("description", "Receipt fixture", "amount", "4.25", "ownerId", second.getId()));
@@ -405,14 +405,14 @@ class ExpenseAuthorizationTest {
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
         var image = new MockMultipartFile("image", "fixture.png", "image/png", new byte[] {1});
-        byte[] receipt = mvc.perform(multipart(EXPENSES + "/from-screenshot").file(image)
+        long countBeforePreview = expenses.count();
+        mvc.perform(multipart(EXPENSES + "/receipt-preview").file(image)
                         .header(HttpHeaders.AUTHORIZATION, bearer(first)).param("ownerId", second.getId()))
-                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
-
-        for (byte[] response : new byte[][] {manual, receipt}) {
-            String createdId = json.readTree(response).get("id").asText();
-            assertEquals(first.getId(), expenses.findById(createdId).orElseThrow().getOwnerId());
-        }
+                .andExpect(status().isOk()).andExpect(jsonPath("$.description").value("Receipt fixture"))
+                .andExpect(jsonPath("$.id").doesNotExist()).andExpect(jsonPath("$.ownerId").doesNotExist());
+        assertEquals(countBeforePreview, expenses.count());
+        String createdId = json.readTree(manual).get("id").asText();
+        assertEquals(first.getId(), expenses.findById(createdId).orElseThrow().getOwnerId());
         assertEquals(secondExpense, expenses.findById(secondExpense.getId()).orElseThrow());
     }
 
@@ -486,9 +486,9 @@ class ExpenseAuthorizationTest {
     void rejectsAnonymousReceiptsAndExtraFileFieldsBeforeCallingTheService() throws Exception {
         var image = new MockMultipartFile("image", "fixture.png", "image/png", new byte[] {1});
         var extra = new MockMultipartFile("extra", "fixture.png", "image/png", new byte[] {1});
-        mvc.perform(multipart(EXPENSES + "/from-screenshot").file(image))
+        mvc.perform(multipart(EXPENSES + "/receipt-preview").file(image))
                 .andExpect(status().isUnauthorized());
-        mvc.perform(multipart(EXPENSES + "/from-screenshot").file(image).file(extra)
+        mvc.perform(multipart(EXPENSES + "/receipt-preview").file(image).file(extra)
                         .header(HttpHeaders.AUTHORIZATION, bearer(first)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Upload exactly one receipt image"));
@@ -504,7 +504,7 @@ class ExpenseAuthorizationTest {
         var body = HttpRequest.BodyPublishers.concat(HttpRequest.BodyPublishers.ofByteArray(header),
                 HttpRequest.BodyPublishers.ofByteArray(new byte[5 * 1024 * 1024]),
                 HttpRequest.BodyPublishers.ofByteArray(footer));
-        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + EXPENSES + "/from-screenshot"))
+        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + EXPENSES + "/receipt-preview"))
                 .timeout(Duration.ofSeconds(10))
                 .header(HttpHeaders.AUTHORIZATION, bearer(first))
                 .header(HttpHeaders.CONTENT_TYPE, "multipart/form-data; boundary=fixture")
@@ -527,11 +527,11 @@ class ExpenseAuthorizationTest {
         when(screenshotService.extractExpenseFromImage(any(MultipartFile.class)))
                 .thenReturn(Map.of("description", "Receipt fixture", "amount", "10000000000"));
         var image = new MockMultipartFile("image", "fixture.png", "image/png", new byte[] {1});
-        mvc.perform(multipart(EXPENSES + "/from-screenshot").file(image).file(image)
+        mvc.perform(multipart(EXPENSES + "/receipt-preview").file(image).file(image)
                         .header(HttpHeaders.AUTHORIZATION, bearer(first)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Upload exactly one receipt image"));
-        mvc.perform(multipart(EXPENSES + "/from-screenshot").file(image)
+        mvc.perform(multipart(EXPENSES + "/receipt-preview").file(image)
                         .header(HttpHeaders.AUTHORIZATION, bearer(first)))
                 .andExpect(status().isBadRequest());
         mvc.perform(get(EXPENSES).header(HttpHeaders.AUTHORIZATION, bearer(first)))
@@ -560,6 +560,60 @@ class ExpenseAuthorizationTest {
         createKeyed(second, key, body.replace("Retry fixture", "Second account"));
         mvc.perform(get(EXPENSES).header(HttpHeaders.AUTHORIZATION, bearer(second)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
+    }
+
+    @Test
+    void keyedRequestsCannotResurrectDeletedOrArchivedExpenses() throws Exception {
+        when(categoryService.categorize(any(String.class))).thenReturn("Other");
+        String body = "{\"description\":\"Durable fixture\",\"amount\":0.01}";
+        String removed = createKeyed(first, "delete-fixture", body);
+        mvc.perform(delete(EXPENSES + "/" + removed).header(HttpHeaders.AUTHORIZATION, bearer(first)))
+                .andExpect(status().isOk());
+        createKeyed(first, "archive-fixture", body);
+        mvc.perform(delete(EXPENSES).header(HttpHeaders.AUTHORIZATION, bearer(first)))
+                .andExpect(status().isOk());
+        for (String key : List.of("delete-fixture", "archive-fixture")) {
+            mvc.perform(post(EXPENSES).header(HttpHeaders.AUTHORIZATION, bearer(first)).header("Idempotency-Key", key)
+                            .contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isConflict());
+        }
+        mvc.perform(get(EXPENSES).header(HttpHeaders.AUTHORIZATION, bearer(first)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void ledgerTotalsIncludeAllRowsAndCursorSurvivesDeletionAheadOfIt() throws Exception {
+        var fixture = new java.util.ArrayList<Expense>();
+        for (int i = 0; i < 1001; i++) {
+            var row = new Expense();
+            row.setOwnerId(first.getId());
+            row.setDescription("Page fixture " + i);
+            row.setCategory("Food");
+            row.setExpenseDate(LocalDate.of(2025, 1, 1));
+            row.setAmount(new BigDecimal("0.01"));
+            fixture.add(row);
+        }
+        expenses.insert(fixture);
+        var firstPage = mvc.perform(get(EXPENSES).header("X-Expense-Ledger", "1").param("size", "1000")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(first)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.expenses.length()").value(1000))
+                .andExpect(jsonPath("$.summary.count").value(1002)).andReturn().getResponse().getContentAsByteArray();
+        var payload = json.readTree(firstPage);
+        assertEquals(0, new BigDecimal(payload.get("summary").get("total").asText()).compareTo(new BigDecimal("20.01")));
+        String cursor = payload.get("nextCursor").asText();
+        String topId = payload.get("expenses").get(0).get("id").asText();
+        mvc.perform(delete(EXPENSES + "/" + topId).header(HttpHeaders.AUTHORIZATION, bearer(first)))
+                .andExpect(status().isOk());
+        var older = mvc.perform(get(EXPENSES).header("X-Expense-Ledger", "1").header("X-Ledger-Cursor", cursor)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(first)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.expenses.length()").value(2))
+                .andReturn().getResponse().getContentAsByteArray();
+        var firstIds = new java.util.HashSet<String>();
+        payload.get("expenses").forEach(row -> firstIds.add(row.get("id").asText()));
+        json.readTree(older).get("expenses").forEach(row -> assertFalse(firstIds.contains(row.get("id").asText())));
+        mvc.perform(get(EXPENSES).header("X-Expense-Ledger", "1").header("X-Ledger-Cursor", "invalid")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(first)))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

@@ -42,7 +42,7 @@ public class AppConfig {
         cors.setAllowedOrigins(browserOrigins(configuredOrigins, renderHosted));
         cors.setAllowedMethods(List.of("GET", "HEAD", "POST", "PUT", "DELETE", "OPTIONS"));
         cors.setAllowedHeaders(List.of(HttpHeaders.ACCEPT, HttpHeaders.AUTHORIZATION,
-                HttpHeaders.CONTENT_TYPE, "Idempotency-Key"));
+                HttpHeaders.CONTENT_TYPE, "Idempotency-Key", "X-Expense-Ledger", "X-Ledger-Cursor"));
         cors.setExposedHeaders(List.of(HttpHeaders.RETRY_AFTER, HttpHeaders.CONTENT_DISPOSITION,
                 ApiRequestFilter.REQUEST_ID_HEADER));
         cors.setAllowCredentials(false);

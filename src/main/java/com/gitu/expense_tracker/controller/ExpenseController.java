@@ -13,6 +13,7 @@ import com.gitu.expense_tracker.repository.MonthlyArchiveRepository;
 import com.gitu.expense_tracker.security.UserPrincipal;
 import com.gitu.expense_tracker.service.CategoryService;
 import com.gitu.expense_tracker.service.ExpenseCreationService;
+import com.gitu.expense_tracker.service.ExpenseLedger;
 import com.gitu.expense_tracker.service.MonthlyArchiveService;
 import com.gitu.expense_tracker.service.SavingsService;
 import com.gitu.expense_tracker.service.ScreenshotService;
@@ -32,6 +33,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.multipart.MultipartHttpServletRequest;
@@ -39,6 +41,7 @@ import org.springframework.web.multipart.MultipartHttpServletRequest;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -71,6 +74,9 @@ public class ExpenseController {
     private ExpenseCreationService expenseCreationService;
 
     @Autowired
+    private ExpenseLedger expenseLedger;
+
+    @Autowired
     private MonthlyArchiveService monthlyArchiveService;
 
     @Autowired
@@ -82,12 +88,19 @@ public class ExpenseController {
     @Autowired
     private SavingsService savingsService;
 
-    @GetMapping
+    @GetMapping(headers = "!X-Expense-Ledger")
     public List<ExpenseResponse> getAllExpenses(@RequestParam(defaultValue = "0") int page,
                                                 @RequestParam(defaultValue = "1000") int size,
                                                 @AuthenticationPrincipal UserPrincipal principal) {
         return expenseRepository.findAllByOwnerId(principal.id(), pageable(page, size, EXPENSE_SORT))
                 .getContent().stream().map(ExpenseResponse::from).toList();
+    }
+
+    @GetMapping(headers = "X-Expense-Ledger=1")
+    public ExpenseLedger.Page getLedger(@RequestParam(defaultValue = "100") int size,
+                                        @RequestHeader(name = "X-Ledger-Cursor", required = false) String cursor,
+                                        @AuthenticationPrincipal UserPrincipal principal) {
+        return expenseLedger.page(principal.id(), size, cursor);
     }
 
     @PostMapping
@@ -146,9 +159,8 @@ public class ExpenseController {
         return result;
     }
 
-    @PostMapping(path = "/from-screenshot", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ExpenseResponse addFromScreenshot(MultipartHttpServletRequest upload,
-                                             @AuthenticationPrincipal UserPrincipal principal) {
+    @PostMapping(path = "/receipt-preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ReceiptPreview previewReceipt(MultipartHttpServletRequest upload) {
         List<MultipartFile> images = upload.getFiles("image");
         if (images.size() != 1 || upload.getMultiFileMap().size() != 1) {
             throw new InvalidInputException("Upload exactly one receipt image");
@@ -159,9 +171,10 @@ public class ExpenseController {
         if (description == null || description.isBlank() || description.length() > 200) {
             throw new InvalidInputException("Description must be 1-200 characters");
         }
-        ExpenseRequest request = new ExpenseRequest(description, ExpenseAmount.parse(extracted.get("amount")), null);
-        return ExpenseResponse.from(expenseCreationService.createReceipt(principal.id(), request));
+        return new ReceiptPreview(description.trim(), ExpenseAmount.parse(extracted.get("amount")), LocalDate.now());
     }
+
+    public record ReceiptPreview(String description, BigDecimal amount, LocalDate expenseDate) {}
 
     @PutMapping("/{id}/category")
     public ExpenseResponse updateCategory(@PathVariable String id, @Valid @RequestBody CategoryUpdateRequest request,
@@ -189,6 +202,7 @@ public class ExpenseController {
     }
 
     @GetMapping("/export")
+    @Transactional(readOnly = true)
     public ResponseEntity<byte[]> exportExcel(@AuthenticationPrincipal UserPrincipal principal) throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try (Workbook workbook = new XSSFWorkbook()) {
@@ -210,12 +224,11 @@ public class ExpenseController {
 
         int rowIdx = 1;
         BigDecimal total = BigDecimal.ZERO;
-        int page = 0;
-        Slice<Expense> batch;
-        do {
-            batch = expenseRepository.findAllByOwnerId(ownerId,
-                    PageRequest.of(page++, BATCH_SIZE, EXPENSE_SORT));
-            for (Expense e : batch.getContent()) {
+        var query = Query.query(Criteria.where("ownerId").is(ownerId)).with(EXPENSE_SORT).cursorBatchSize(BATCH_SIZE);
+        try (var records = mongo.stream(query, Expense.class)) {
+            var entries = records.iterator();
+            while (entries.hasNext()) {
+                Expense e = entries.next();
                 Row row = sheet.createRow(rowIdx++);
                 row.createCell(0).setCellValue(e.getId());
                 row.createCell(1).setCellValue(safeSpreadsheetText(e.getDescription()));
@@ -225,7 +238,7 @@ public class ExpenseController {
                 row.createCell(4).setCellValue(e.getExpenseDate() == null ? "" : e.getExpenseDate().toString());
                 total = total.add(amount);
             }
-        } while (batch.hasNext());
+        }
 
         Row totalRow = sheet.createRow(rowIdx + 1);
         totalRow.createCell(2).setCellValue("Total:");

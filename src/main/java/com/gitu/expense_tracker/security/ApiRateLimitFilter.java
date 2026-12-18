@@ -28,7 +28,7 @@ final class ApiRateLimitFilter extends OncePerRequestFilter {
     private static final PathPatternRequestMatcher API = PATHS.matcher("/api/**");
     private static final PathPatternRequestMatcher HEALTH = PATHS.matcher("/api/health");
     private static final PathPatternRequestMatcher CREATE = PATHS.matcher(HttpMethod.POST, "/api/expenses");
-    private static final PathPatternRequestMatcher RECEIPT = PATHS.matcher(HttpMethod.POST, "/api/expenses/from-screenshot");
+    private static final PathPatternRequestMatcher RECEIPT = PATHS.matcher(HttpMethod.POST, "/api/expenses/receipt-preview");
     private static final PathPatternRequestMatcher INSIGHTS = PATHS.matcher("/api/expenses/insights");
     private static final PathPatternRequestMatcher EXPORT = PATHS.matcher("/api/expenses/export");
     private static final PathPatternRequestMatcher ARCHIVE = PATHS.matcher(HttpMethod.DELETE, "/api/expenses");

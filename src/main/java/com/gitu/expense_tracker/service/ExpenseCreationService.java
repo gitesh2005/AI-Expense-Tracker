@@ -5,14 +5,23 @@ import com.gitu.expense_tracker.entity.Expense;
 import com.gitu.expense_tracker.exception.ConflictException;
 import com.gitu.expense_tracker.exception.InvalidInputException;
 import com.gitu.expense_tracker.repository.ExpenseRepository;
+import com.mongodb.MongoException;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.MongoTransactionManager;
+import org.springframework.data.mongodb.core.MongoOperations;
+import org.springframework.data.mongodb.core.index.Indexed;
+import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
 
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.HexFormat;
+import java.util.concurrent.locks.LockSupport;
 import java.util.regex.Pattern;
 
 @Service
@@ -22,11 +31,16 @@ public class ExpenseCreationService {
     private final ExpenseRepository expenses;
     private final CategoryService categories;
     private final ObjectMapper json;
+    private final MongoOperations mongo;
+    private final TransactionTemplate transactions;
 
-    public ExpenseCreationService(ExpenseRepository expenses, CategoryService categories, ObjectMapper json) {
+    public ExpenseCreationService(ExpenseRepository expenses, CategoryService categories, ObjectMapper json,
+                                  MongoOperations mongo, MongoTransactionManager transactionManager) {
         this.expenses = expenses;
         this.categories = categories;
         this.json = json;
+        this.mongo = mongo;
+        this.transactions = new TransactionTemplate(transactionManager);
     }
 
     public Expense create(String ownerId, ExpenseRequest request, String requestKey) {
@@ -38,6 +52,9 @@ public class ExpenseCreationService {
         }
 
         String fingerprint = fingerprint(request);
+        String operationId = hash((ownerId + "\0" + requestKey).getBytes(StandardCharsets.UTF_8));
+        CreateOutcome outcome = mongo.findById(operationId, CreateOutcome.class);
+        if (outcome != null) return replayOutcome(outcome, ownerId, fingerprint);
         var existing = expenses.findByOwnerIdAndCreateRequestKey(ownerId, requestKey);
         if (existing.isPresent()) {
             return validateReplay(existing.get(), fingerprint);
@@ -46,17 +63,40 @@ public class ExpenseCreationService {
         Expense expense = manualExpense(ownerId, request);
         expense.setCreateRequestKey(requestKey);
         expense.setCreateRequestFingerprint(fingerprint);
-        try {
-            return expenses.insert(expense);
-        } catch (DuplicateKeyException collision) {
-            Expense winner = expenses.findByOwnerIdAndCreateRequestKey(ownerId, requestKey).orElseThrow(() -> collision);
-            return validateReplay(winner, fingerprint);
+        for (int attempt = 0; ; attempt++) {
+            try {
+                return transactions.execute(status -> {
+                    Expense saved = expenses.insert(expense);
+                    mongo.insert(new CreateOutcome(operationId, ownerId, saved.getId(), fingerprint));
+                    return saved;
+                });
+            } catch (RuntimeException failure) {
+                if (!(failure instanceof DuplicateKeyException) && !retryableTransaction(failure)) throw failure;
+                CreateOutcome winnerOutcome = mongo.findById(operationId, CreateOutcome.class);
+                if (winnerOutcome != null) return replayOutcome(winnerOutcome, ownerId, fingerprint);
+                var winner = expenses.findByOwnerIdAndCreateRequestKey(ownerId, requestKey);
+                if (winner.isPresent()) return validateReplay(winner.get(), fingerprint);
+                if (attempt >= 4 || Thread.currentThread().isInterrupted()) throw failure;
+                LockSupport.parkNanos(10_000_000L << attempt);
+            }
         }
     }
 
-    public Expense createReceipt(String ownerId, ExpenseRequest request) {
-        String category = CategoryService.fallbackCategory(request.description());
-        return expenses.insert(newExpense(ownerId, request, category));
+    private boolean retryableTransaction(Throwable error) {
+        for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+            if (cause instanceof MongoException mongoError && (mongoError.getCode() == 112
+                    || mongoError.hasErrorLabel("TransientTransactionError")
+                    || mongoError.hasErrorLabel("UnknownTransactionCommitResult"))) return true;
+        }
+        return false;
+    }
+
+    private Expense replayOutcome(CreateOutcome outcome, String ownerId, String fingerprint) {
+        if (!ownerId.equals(outcome.ownerId()) || !fingerprint.equals(outcome.fingerprint())) {
+            throw new ConflictException(ConflictException.Reason.IDEMPOTENCY_CONFLICT);
+        }
+        return expenses.findById(outcome.expenseId()).filter(expense -> ownerId.equals(expense.getOwnerId()))
+                .orElseThrow(() -> new ConflictException(ConflictException.Reason.EXPENSE_ALREADY_PROCESSED));
     }
 
     private Expense manualExpense(String ownerId, ExpenseRequest request) {
@@ -84,10 +124,17 @@ public class ExpenseCreationService {
     private String fingerprint(ExpenseRequest request) {
         ExpenseRequest canonical = new ExpenseRequest(request.description().trim(),
                 request.amount().stripTrailingZeros(), request.expenseDate());
+        return hash(json.writeValueAsBytes(canonical));
+    }
+
+    private String hash(byte[] bytes) {
         try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(json.writeValueAsBytes(canonical)));
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
         } catch (NoSuchAlgorithmException exception) {
             throw new IllegalStateException("Expense fingerprint is unavailable", exception);
         }
     }
+
+    @Document("expense_create_outcomes")
+    record CreateOutcome(@Id String id, @Indexed String ownerId, String expenseId, String fingerprint) {}
 }

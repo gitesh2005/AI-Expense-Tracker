@@ -10,10 +10,12 @@ public record MonthlyArchiveResponse(
         String monthLabel,
         BigDecimal totalAmount,
         String categoryBreakdown,
-        LocalDate archivedDate
+        LocalDate archivedDate,
+        String totalAmountExact
 ) {
     public static MonthlyArchiveResponse from(MonthlyArchive archive) {
         return new MonthlyArchiveResponse(archive.getId(), archive.getMonthLabel(), archive.getTotalAmount(),
-                archive.getCategoryBreakdown(), archive.getArchivedDate());
+                archive.getCategoryBreakdown(), archive.getArchivedDate(),
+                archive.getTotalAmount() == null ? null : archive.getTotalAmount().toPlainString());
     }
 }

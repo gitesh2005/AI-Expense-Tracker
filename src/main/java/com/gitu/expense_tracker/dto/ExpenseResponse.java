@@ -10,10 +10,11 @@ public record ExpenseResponse(
         String description,
         BigDecimal amount,
         String category,
-        LocalDate expenseDate
+        LocalDate expenseDate,
+        String amountExact
 ) {
     public static ExpenseResponse from(Expense expense) {
         return new ExpenseResponse(expense.getId(), expense.getDescription(), expense.getAmount(),
-                expense.getCategory(), expense.getExpenseDate());
+                expense.getCategory(), expense.getExpenseDate(), ExpenseAmount.forCalculation(expense.getAmount()).toPlainString());
     }
 }

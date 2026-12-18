@@ -112,7 +112,7 @@ class ApiRateLimitHttpTest {
         mvc.perform(post(EXPENSES).header(HttpHeaders.AUTHORIZATION, first)
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isTooManyRequests());
-        mvc.perform(post(EXPENSES + "/from-screenshot").header(HttpHeaders.AUTHORIZATION, first))
+        mvc.perform(post(EXPENSES + "/receipt-preview").header(HttpHeaders.AUTHORIZATION, first))
                 .andExpect(status().isTooManyRequests());
         mvc.perform(get(EXPENSES + "/insights").header(HttpHeaders.AUTHORIZATION, second))
                 .andExpect(status().isOk());
