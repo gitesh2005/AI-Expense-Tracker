@@ -2,7 +2,7 @@
 
 ## Release decision
 
-The backend candidate has passed local regression and container verification. **Production merge and rollout remain blocked** pending authenticated hosted integration with both candidates, confirmation of the production Atlas controls, and explicit release approval. The frontend and backend are separate repositories and require separate approvals.
+The backend candidate has passed local regression, container verification, and the core authenticated hosted smoke tests with the paired frontend in isolated staging. **Production merge and rollout remain blocked** pending live Groq and alert verification, rollback rehearsal, required CI enforcement, production Atlas controls and recovery evidence, and explicit release approval. The frontend and backend are separate repositories and require separate approvals. [Final Phase 2 evidence](FINAL_HARDENING_PROGRESS.md#final-phase-2-hosted-execution)
 
 The backend runtime tested here is [Phase 15 `a8e8a7b`](https://github.com/gitesh2005/AI-Expense-Tracker/commit/a8e8a7bb7713b6e7ed39732bcdd36364638595a9). Phase 16 records evidence and the release plan. The frontend input is the read-only [security commit `8fa6108`](https://github.com/gitesh2005/AI-Expense-Tracker-Frontend/commit/8fa610812993672530e07abc760ee86798c6f51c). Backend `main` and production Render remained at `a1ea584a7faa44be008f2a2bfa8427668542f377`. Frontend `main` remained at `c898e2fe58ec21b39b1e3f8ed20a494f877fa651`. Render's production service follows `main` and has pull-request previews disabled. [Phase 15 successful hosted run](https://github.com/gitesh2005/AI-Expense-Tracker/actions/runs/49988578469) · [Render service](https://dashboard.render.com/web/srv-dajcg70jo6nc73daidi0)
 
@@ -37,7 +37,7 @@ Statuses apply to the candidate, with hosted dependencies called out separately.
 | BE-R01a | High | Atlas wildcard source access | Confirmed | MANUAL ACTION REQUIRED | Read-only metadata still shows a wildcard. Confirm Render egress and validate scoped access in staging first. |
 | BE-R01b | High | Legacy elevated Atlas database user | Confirmed | MANUAL ACTION REQUIRED | Read-only metadata still shows an elevated user and a cluster-scoped application user. Verify the active identity and legacy dependencies before reducing grants. |
 | BE-R01c | Medium | Production index and recovery evidence incomplete | Pending | MANUAL ACTION REQUIRED | Verify installed email uniqueness, additive candidate indexes, backups and a restoration drill. |
-| BE-R02 | Medium | Hosted Render, browser and proxy compatibility | Pending | BLOCKED | Six isolated Chromium checkpoints passed. Public health and CORS probes timed out. Hosted authenticated validation requires approved staging and test credentials. |
+| BE-R02 | Medium | Hosted Render, browser and proxy compatibility | Pending | PARTIALLY FIXED | Core authenticated workflows passed on the isolated hosted pair. Live Groq, alert delivery, rollback rehearsal, and production validation remain release gates. |
 | BE-R03 | Medium | Build chain and hosted protection gaps | Pending | PARTIALLY FIXED | Wrapper checksum, pinned container bases and green CI confirmed. Required checks and rollout approval remain open. |
 | BE-R04 | Low | Historical Atlas endpoint metadata | Pending | MANUAL ACTION REQUIRED | Placeholder credentials and endpoint metadata documented. No active credential was established. Confirm the endpoint privately. |
 
