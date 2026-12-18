@@ -28,7 +28,7 @@ An expense contains `id`, `description`, `amount` (JSON number), `category`, and
 
 Single expense and archive deletions remain idempotent. They return the same empty 200 for absent records and records owned by another account. Lists, insights, exports, and archive-and-clear always use the owner from the verified bearer session. Owner or resource IDs supplied in create bodies do not control ownership or server-issued IDs. The frontend filters and searches the account records it has already loaded. This candidate has no standalone search, admin or profile API.
 
-Manual-create callers can send one opaque `Idempotency-Key` of 1–128 letters, digits, hyphens or underscores. Within an account, the same key and equivalent validated payload return the stored expense while that expense exists. A different payload under the same key returns 409. The existing frontend does not send this header, so its request and success formats are unchanged. Receipts still use the existing single-save route without persisted keys. Positive amounts remain required for new records, with no new currency or refund field.
+Manual-create callers can send one opaque `Idempotency-Key` of 1–128 letters, digits, hyphens or underscores. Within an account, the same key and equivalent validated payload return the stored expense while that expense exists. A different payload under the same key returns 409. The Final Phase 4 frontend checkpoint sends this header and reuses it on explicit retry of the current normalized draft. Receipts still use the existing single-save route without persisted keys. Positive amounts remain required for new records, with no new currency or refund field.
 
 ## Authentication, CORS and errors
 

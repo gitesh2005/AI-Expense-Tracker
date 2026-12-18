@@ -7,7 +7,7 @@ This tracker follows the 32 original frontend and backend phases. The two reposi
 | 1 | Cloud infrastructure security | PARTIALLY COMPLETED | Read-only checks and staging plan completed. Owner evidence remains open. |
 | 2 | Hosted staging and authenticated integration | PARTIALLY COMPLETED | USD 0 synthetic hosted smoke passed. Live Groq, alert delivery, and rollback rehearsal remain unverified. |
 | 3 | Remaining application security | COMPLETED | Exact code commits pushed, both CI runs passed, and authenticated staging verified. Evidence commits await manual push. |
-| 4 | Financial data correctness and reliability | NOT STARTED | Wait for explicit phase approval. |
+| 4 | Financial data correctness and reliability | IN PROGRESS | Explicitly approved. Manual-create retry checkpoint verified locally. Receipt review, ledger-wide reporting and staging verification remain. |
 | 5 | Performance and scalability optimization | NOT STARTED | Wait for explicit phase approval. |
 | 6 | Production release and rollback | NOT STARTED | Release and production actions require separate explicit approval. |
 
@@ -132,3 +132,12 @@ The backend passed 99 tests with zero failures, errors or skips, including Mongo
 - The hosted evidence commits are documentation-only and use the established manual push. Final Phase 4 requires explicit approval.
 
 Mandatory production release blockers remain pending: live Groq functionality with an isolated staging credential, alert delivery and log retention, and rollback across two known-good staging versions.
+
+## Final Phase 4 — Financial data correctness and reliability
+
+The two Final Phase 3 documentation commits are on their exact security branches and both hosted CI workflows passed. Backend `c45c08d3ab6d162a509b059d3082de423940b6fd`, frontend `03302d686e2f2bad4fcbc6890b837979351926f1`. Both production `main` refs still match their baselines. [Backend CI](https://github.com/gitesh2005/AI-Expense-Tracker/actions/runs/50243357186) · [Frontend CI](https://github.com/gitesh2005/AI-Expense-Tracker-Frontend/actions/runs/50243364610)
+
+- **Manual expense creation checkpoint.** The frontend sends a random `Idempotency-Key` for each normalized draft and reuses it when the user resubmits the same draft after an unconfirmed response. It still sends no automatic write retries. The backend's existing per-owner unique key returns the saved record and rejects a changed payload under the same key. Existing backend concurrent replay, conflict and owner-isolation tests passed in the exact Phase 3 evidence CI. The frontend checkpoint passed lint, production and staging builds and 26 targeted Chromium tests, including a simulated commit followed by a lost response. Roll out with the paired backend that enforces the key and exposes the header in its CORS allowlist. Hosted verification of this new client wiring remains pending.
+- **Retry boundary.** This checkpoint protects the same unresolved draft while its dashboard remains mounted and the saved record still exists. A dashboard remount or a replacement draft ends client continuity. Deletion or archiving can remove the server-side key. Durable outcomes and coverage across these boundaries remain open. No financial drafts or request keys were added to browser storage.
+- **Resume here.** Inspect the existing receipt controller and frontend upload tests. Add an owner-authenticated extraction response that consumes the existing validated multipart image without inserting an expense. Connect an editable preview to the keyed create flow, and add tests proving extraction and cancel make no write and repeated confirmation produces one record. Review durable idempotency semantics before expanding supported retry boundaries. Next implement stable ledger pagination, server-authoritative totals for more than 1,000 expenses, and exact decimal, archive and export regressions. Retain the existing MongoDB transaction and synthetic fixtures. Then verify the paired candidates in isolated staging only after separate deployment approval.
+- **Release hold.** Live Groq success, alert delivery and log retention, and rollback across two known-good staging versions remain mandatory and pending. No production records, configuration or deployments changed for the checkpoint.
