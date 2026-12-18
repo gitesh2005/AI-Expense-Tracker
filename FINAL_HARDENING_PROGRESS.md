@@ -8,7 +8,7 @@ This tracker follows the 32 original frontend and backend phases. The two reposi
 | 2 | Hosted staging and authenticated integration | PARTIALLY COMPLETED | USD 0 synthetic hosted smoke passed. Live Groq, alert delivery, and rollback rehearsal remain unverified. |
 | 3 | Remaining application security | COMPLETED | Exact code commits pushed, both CI runs passed, and authenticated staging verified. Evidence commits await manual push. |
 | 4 | Financial data correctness and reliability | COMPLETED | Exact implementation commits and CI verified, and the paired synthetic staging smoke passed. Hosted evidence awaits manual push. |
-| 5 | Performance and scalability optimization | NOT STARTED | Wait for explicit phase approval. |
+| 5 | Performance and scalability optimization | IN PROGRESS | Explicitly approved. Staging baseline measured and candidate fixes prepared. Candidate push, CI and before-and-after staging comparison remain. |
 | 6 | Production release and rollback | NOT STARTED | Release and production actions require separate explicit approval. |
 
 ## Final Phase 1 — Cloud infrastructure security
@@ -159,3 +159,9 @@ The two Final Phase 3 documentation commits are on their exact security branches
 - A separate staged account had 1,001 synthetic one-paisa rows. The staged API returned the exact 10.01 total, and the 1,000-row cursor yielded one distinct remaining row. Loading older rows in Chromium kept the dashboard count at 1,001. The complete archive retained 10.01. The initial fixture upload exceeded the connector payload limit and a later batch finished after its first browser wait. The successful check reused the bounded batches on a fresh synthetic owner. Temporary test expenses and archives were cleaned up. The staging Render service was suspended.
 - Backend and frontend production main tips remained `a1ea584a7faa44be008f2a2bfa8427668542f377` and `c898e2fe58ec21b39b1e3f8ed20a494f877fa651`. Production Render and Netlify deployment IDs remained `dep-dcge09bl550s73epqqp0` and `6adda4434153b3c06e27c8c8`. No production changes were made. The free usage dashboards showed headroom and zero charges before the test.
 - Live Groq success, alert delivery and log retention, and rollback across two known-good staging versions remain mandatory production release gates. Final Phase 5 awaits explicit approval.
+
+## Final Phase 5 — Performance and scalability optimization
+
+The Phase 4 hosted evidence commits `d3e03fd9312f24f9c71c686ca5c1c7da1841b0f6` and `a27afbbdfa173161695f03cdd94171c3ff7278fa` reached their expected GitHub security branches. CI passed on both exact commits. [Backend CI](https://github.com/gitesh2005/AI-Expense-Tracker/actions/runs/50263330278) · [Frontend CI](https://github.com/gitesh2005/AI-Expense-Tracker-Frontend/actions/runs/50263338339)
+
+The existing Free staged pair was used only for the approved synthetic baseline. Three concurrent sessions completed 72 requests with no errors. The eight-session step stopped on three HTTP 500s and did not establish capacity at eight. The candidate fixes the session touch query, reduces ledger summary mapping and round trips, and generates XLSX rows with bounded in-memory row retention. Staging was suspended after the baseline. The exact candidate replay and open release gates are recorded in the [performance report](PERFORMANCE_VERIFICATION.md).

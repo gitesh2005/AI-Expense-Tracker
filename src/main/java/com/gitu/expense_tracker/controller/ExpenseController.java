@@ -18,7 +18,8 @@ import com.gitu.expense_tracker.service.MonthlyArchiveService;
 import com.gitu.expense_tracker.service.SavingsService;
 import com.gitu.expense_tracker.service.ScreenshotService;
 import org.apache.poi.ss.usermodel.*;
-import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.apache.poi.xssf.streaming.DeferredSXSSFSheet;
+import org.apache.poi.xssf.streaming.DeferredSXSSFWorkbook;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -205,8 +206,14 @@ public class ExpenseController {
     @Transactional(readOnly = true)
     public ResponseEntity<byte[]> exportExcel(@AuthenticationPrincipal UserPrincipal principal) throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        try (Workbook workbook = new XSSFWorkbook()) {
-            writeExpenseSheet(workbook.createSheet("Expenses"), principal.id());
+        try (var workbook = new DeferredSXSSFWorkbook(100)) {
+            var sheet = (DeferredSXSSFSheet) workbook.createSheet("Expenses");
+            int[] widths = {27, 48, 19, 24, 14};
+            for (int i = 0; i < widths.length; i++) {
+                sheet.setColumnWidth(i, widths[i] * 256);
+            }
+            // Generate one row at a time inside the existing read snapshot.
+            sheet.setRowGenerator(rows -> writeExpenseSheet(rows, principal.id()));
             workbook.write(out);
         }
         return ResponseEntity.ok()
@@ -243,10 +250,6 @@ public class ExpenseController {
         Row totalRow = sheet.createRow(rowIdx + 1);
         totalRow.createCell(2).setCellValue("Total:");
         writeMoneyCell(totalRow.createCell(3), total);
-
-        for (int i = 0; i < columns.length; i++) {
-            sheet.autoSizeColumn(i);
-        }
 
     }
 

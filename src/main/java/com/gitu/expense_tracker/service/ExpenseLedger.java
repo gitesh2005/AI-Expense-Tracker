@@ -5,21 +5,22 @@ import com.gitu.expense_tracker.dto.ExpenseResponse;
 import com.gitu.expense_tracker.entity.Expense;
 import com.gitu.expense_tracker.exception.InvalidInputException;
 import com.mongodb.client.model.Filters;
+import com.mongodb.client.model.Projections;
 import com.mongodb.client.model.Sorts;
 import org.bson.Document;
 import org.bson.conversions.Bson;
 import org.bson.types.ObjectId;
 import org.springframework.data.mongodb.core.MongoOperations;
-import org.springframework.data.mongodb.core.query.Criteria;
-import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.YearMonth;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -51,6 +52,18 @@ public class ExpenseLedger {
     }
 
     private Summary summarize(String owner) {
+        return mongo.execute("expenses", collection -> {
+            var projection = Projections.fields(Projections.include("amount", "category", "expenseDate"),
+                    Projections.excludeId());
+            // A larger narrow batch saves round trips without buffering an entire ledger.
+            try (var rows = collection.find(Filters.eq("ownerId", owner))
+                    .projection(projection).batchSize(512).iterator()) {
+                return summarizeRows(rows);
+            }
+        });
+    }
+
+    private Summary summarizeRows(Iterator<Document> rows) {
         long count = 0;
         var total = BigDecimal.ZERO;
         var categories = new TreeMap<String, BigDecimal>();
@@ -59,21 +72,19 @@ public class ExpenseLedger {
         // Include the adjacent month for a browser whose civil date differs from the server.
         var earliest = referenceMonth.minusMonths(6);
         var latest = referenceMonth.plusMonths(1);
-        var query = Query.query(Criteria.where("ownerId").is(owner)).cursorBatchSize(250);
-        query.fields().include("amount", "category", "expenseDate");
-        try (var stream = mongo.stream(query, Expense.class)) {
-            var entries = stream.iterator();
-            while (entries.hasNext()) {
-                Expense expense = entries.next();
-                BigDecimal amount = ExpenseAmount.forCalculation(expense.getAmount());
-                count++;
-                total = total.add(amount);
-                categories.merge(CategoryService.normalizeCategory(expense.getCategory()), amount, BigDecimal::add);
-                if (expense.getExpenseDate() != null) {
-                    var month = YearMonth.from(expense.getExpenseDate());
-                    if (!month.isBefore(earliest) && !month.isAfter(latest)) {
-                        months.merge(month, amount, BigDecimal::add);
-                    }
+        var conversions = mongo.getConverter().getConversionService();
+        while (rows.hasNext()) {
+            var expense = rows.next();
+            BigDecimal amount = ExpenseAmount.forCalculation(conversions.convert(expense.get("amount"), BigDecimal.class));
+            count++;
+            total = total.add(amount);
+            String category = conversions.convert(expense.get("category"), String.class);
+            categories.merge(CategoryService.normalizeCategory(category), amount, BigDecimal::add);
+            LocalDate date = conversions.convert(expense.get("expenseDate"), LocalDate.class);
+            if (date != null) {
+                var month = YearMonth.from(date);
+                if (!month.isBefore(earliest) && !month.isAfter(latest)) {
+                    months.merge(month, amount, BigDecimal::add);
                 }
             }
         }

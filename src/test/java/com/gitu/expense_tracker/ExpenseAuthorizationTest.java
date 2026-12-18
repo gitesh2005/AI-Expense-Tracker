@@ -224,6 +224,19 @@ class ExpenseAuthorizationTest {
     }
 
     @Test
+    void protectedRequestExtendsAnActiveSessionAfterTheTouchInterval() throws Exception {
+        BrowserLogin login = openBrowserSession();
+        var sessions = mongo.getMongoDatabase().getCollection("browser_sessions");
+        var id = new Document("_id", login.id());
+        var prior = java.util.Date.from(java.time.Instant.now().plusSeconds(28 * 60));
+        sessions.updateOne(id, new Document("$set", new Document("idleUntil", prior)));
+
+        mvc.perform(get(EXPENSES).header(HttpHeaders.AUTHORIZATION, "Bearer " + login.token()))
+                .andExpect(status().isOk());
+        assertTrue(sessions.find(id).first().getDate("idleUntil").after(prior));
+    }
+
+    @Test
     void rejectsIdleAndAbsoluteExpiredSessionsAndTheirRefreshCredentials() throws Exception {
         for (String deadline : List.of("idleUntil", "absoluteUntil")) {
             BrowserLogin login = openBrowserSession();
@@ -600,6 +613,13 @@ class ExpenseAuthorizationTest {
                 .andExpect(jsonPath("$.summary.count").value(1002)).andReturn().getResponse().getContentAsByteArray();
         var payload = json.readTree(firstPage);
         assertEquals(0, new BigDecimal(payload.get("summary").get("total").asText()).compareTo(new BigDecimal("20.01")));
+        byte[] workbookBytes = mvc.perform(get(EXPENSES + "/export").header(HttpHeaders.AUTHORIZATION, bearer(first)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        try (var workbook = new XSSFWorkbook(new ByteArrayInputStream(workbookBytes))) {
+            var sheet = workbook.getSheet("Expenses");
+            assertEquals(1004, sheet.getLastRowNum());
+            assertEquals(20.01, sheet.getRow(sheet.getLastRowNum()).getCell(3).getNumericCellValue());
+        }
         String cursor = payload.get("nextCursor").asText();
         String topId = payload.get("expenses").get(0).get("id").asText();
         mvc.perform(delete(EXPENSES + "/" + topId).header(HttpHeaders.AUTHORIZATION, bearer(first)))

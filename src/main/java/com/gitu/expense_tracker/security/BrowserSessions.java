@@ -91,7 +91,9 @@ public class BrowserSessions {
         Entry entry = mongo.findOne(new Query(active(id, now).and("owner").is(owner)), Entry.class);
         if (entry == null) return false;
         if (entry.idleUntil().isBefore(now.plus(IDLE).minus(TOUCH_INTERVAL))) {
-            mongo.updateFirst(new Query(active(id, now).and("idleUntil").is(entry.idleUntil())),
+            // Keep both predicates in the BSON query. Spring Data does not merge repeated field criteria.
+            var unchanged = new Criteria().andOperator(active(id, now), Criteria.where("idleUntil").is(entry.idleUntil()));
+            mongo.updateFirst(new Query(unchanged),
                     new Update().set("idleUntil", now.plus(IDLE)), Entry.class);
         }
         return true;
