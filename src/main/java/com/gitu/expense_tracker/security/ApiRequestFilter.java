@@ -51,7 +51,8 @@ public final class ApiRequestFilter extends OncePerRequestFilter {
         switch (status) {
             case 400, 413, 415, 422 -> SecurityEvents.INPUT_REJECTED.record();
             case 401 -> {
-                if (LOGIN.matches(request)) {
+                if (LOGIN.matches(request) || (POST.matches(request.getMethod())
+                        && request.getRequestURI().equals("/api/auth/browser/login"))) {
                     SecurityEvents.LOGIN_FAILED.record();
                 } else {
                     SecurityEvents.AUTHENTICATION_REQUIRED.record();

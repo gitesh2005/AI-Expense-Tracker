@@ -7,6 +7,7 @@ import com.gitu.expense_tracker.entity.User;
 import com.gitu.expense_tracker.exception.GlobalExceptionHandler;
 import com.gitu.expense_tracker.repository.UserRepository;
 import com.gitu.expense_tracker.security.ApiRateLimits;
+import com.gitu.expense_tracker.security.BrowserSessions;
 import com.gitu.expense_tracker.security.JwtService;
 import com.gitu.expense_tracker.service.AuthService;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,6 +36,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class AuthControllerTest {
@@ -45,6 +47,7 @@ class AuthControllerTest {
 
     private final UserRepository repository = mock(UserRepository.class);
     private final JwtService jwtService = mock(JwtService.class);
+    private final BrowserSessions sessions = mock(BrowserSessions.class);
     private final BCryptPasswordEncoder encoder = spy(new BCryptPasswordEncoder(10));
     private final ObjectMapper json = new ObjectMapper();
     private MockMvc mvc;
@@ -52,7 +55,7 @@ class AuthControllerTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.standaloneSetup(new AuthController(new AuthService(repository, encoder, jwtService,
-                        new ApiRateLimits())))
+                        new ApiRateLimits(), sessions), sessions))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
@@ -67,14 +70,9 @@ class AuthControllerTest {
             user.setId("user-id");
             return user;
         });
-        when(jwtService.generateToken("user-id")).thenReturn(TOKEN);
-
         mvc.perform(credentials("register", "Person@Example.Test", password))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.token").value(TOKEN))
-                .andExpect(jsonPath("$.user.id").value("user-id"))
-                .andExpect(jsonPath("$.user.email").value(EMAIL))
-                .andExpect(jsonPath("$.user.passwordHash").doesNotExist());
+                .andExpect(status().isAccepted())
+                .andExpect(content().string(""));
     }
 
     @Test
@@ -95,14 +93,14 @@ class AuthControllerTest {
     }
 
     @Test
-    void duplicateRegistrationAndUniqueIndexConflictUseSameResponse() throws Exception {
-        when(repository.existsByEmail(EMAIL)).thenReturn(true, false);
-        when(repository.save(any(User.class))).thenThrow(new DuplicateKeyException("internal test detail"));
+    void newAndDuplicateRegistrationsUseSameResponse() throws Exception {
+        when(repository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0))
+                .thenThrow(new DuplicateKeyException("internal test detail"));
 
         for (int attempt = 0; attempt < 2; attempt++) {
             mvc.perform(credentials("register", EMAIL, PASSWORD))
-                    .andExpect(status().isConflict())
-                    .andExpect(jsonPath("$.message").value("An account with this email already exists"));
+                    .andExpect(status().isAccepted())
+                    .andExpect(content().string(""));
         }
         verifyNoInteractions(jwtService);
     }
@@ -114,7 +112,9 @@ class AuthControllerTest {
         user.setEmail(EMAIL);
         user.setPasswordHash(new BCryptPasswordEncoder(BCryptPasswordEncoder.BCryptVersion.$2B, 8).encode(PASSWORD));
         when(repository.findByEmail(EMAIL)).thenReturn(Optional.of(user));
-        when(jwtService.generateToken("user-id")).thenReturn(TOKEN);
+        when(sessions.open("user-id")).thenReturn(new BrowserSessions.Issued("test-session", "user-id", "",
+                java.time.Duration.ofMinutes(15)));
+        when(jwtService.generateToken("user-id", "test-session")).thenReturn(TOKEN);
 
         mvc.perform(credentials("login", "PERSON@example.test", PASSWORD))
                 .andExpect(status().isOk())

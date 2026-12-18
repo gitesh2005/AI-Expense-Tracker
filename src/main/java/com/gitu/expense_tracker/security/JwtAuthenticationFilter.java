@@ -26,11 +26,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
     private final UserRepository userRepository;
+    private final BrowserSessions sessions;
     private final ObjectMapper json;
 
-    public JwtAuthenticationFilter(JwtService jwtService, UserRepository userRepository, ObjectMapper json) {
+    public JwtAuthenticationFilter(JwtService jwtService, UserRepository userRepository,
+                                   BrowserSessions sessions, ObjectMapper json) {
         this.jwtService = jwtService;
         this.userRepository = userRepository;
+        this.sessions = sessions;
         this.json = json;
     }
 
@@ -43,10 +46,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             SecurityEvents.INVALID_BEARER.record();
         } else if (authorization.regionMatches(true, 0, "Bearer ", 0, 7)) {
             try {
-                String subject = jwtService.parseSubject(authorization.substring(7).trim());
-                User user = userRepository.findById(subject).orElse(null);
+                var bearer = jwtService.parseBearer(authorization.substring(7).trim());
+                User user = bearer.sessionId() == null || sessions.authorize(bearer.sessionId(), bearer.subject())
+                        ? userRepository.findById(bearer.subject()).orElse(null) : null;
                 if (user != null) {
-                    UserPrincipal principal = new UserPrincipal(user.getId(), user.getEmail());
+                    UserPrincipal principal = new UserPrincipal(user.getId(), user.getEmail(), bearer.sessionId());
                     UsernamePasswordAuthenticationToken authentication =
                             new UsernamePasswordAuthenticationToken(principal, null, List.of());
                     authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));

@@ -11,6 +11,7 @@ import com.gitu.expense_tracker.service.CategoryService;
 import com.gitu.expense_tracker.service.SavingsService;
 import com.gitu.expense_tracker.service.ScreenshotService;
 import jakarta.servlet.Filter;
+import jakarta.servlet.http.Cookie;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.apache.poi.ss.usermodel.CellType;
 import org.bson.Document;
@@ -78,6 +79,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ExpenseAuthorizationTest {
 
     private static final String EXPENSES = "/api/expenses";
+    private static final String BROWSER_AUTH = "/api/auth/browser";
+    private static final String BROWSER_ORIGIN = "https://ai-expense-tracker-frontend.netlify.app";
+    private static final String REFRESH_COOKIE = "__Secure-expense-refresh";
     private static final String DATABASE = "phase4_authz_" + UUID.randomUUID().toString().replace("-", "");
 
     @Autowired
@@ -151,11 +155,7 @@ class ExpenseAuthorizationTest {
         String credentials = json.writeValueAsString(Map.of("email", email, "password", password));
         byte[] registration = mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
                         .content(credentials))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.token").isString())
-                .andExpect(jsonPath("$.user.email").value(email))
-                .andExpect(jsonPath("$.user.password").doesNotExist())
-                .andExpect(jsonPath("$.user.passwordHash").doesNotExist())
+                .andExpect(status().isAccepted())
                 .andReturn().getResponse().getContentAsByteArray();
 
         User stored = users.findByEmail(email).orElseThrow();
@@ -180,6 +180,92 @@ class ExpenseAuthorizationTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.message").value("Invalid email or password"))
                 .andExpect(jsonPath("$.token").doesNotExist());
+
+        mvc.perform(post("/api/auth/logout").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isNoContent());
+        mvc.perform(get(EXPENSES).header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void rotatesRefreshWithSafeRetryAndRevokesTheFamilyOnReplay() throws Exception {
+        BrowserLogin login = openBrowserSession();
+        var attempt = UUID.randomUUID().toString().replace("-", "");
+        var original = browserRefresh(login.id(), login.cookie(), attempt);
+        var retry = browserRefresh(login.id(), login.cookie(), attempt);
+        assertTrue(original.cookie().getValue().equals(retry.cookie().getValue()));
+        assertFalse(login.cookie().getValue().equals(original.cookie().getValue()));
+        mvc.perform(get(EXPENSES).header(HttpHeaders.AUTHORIZATION, "Bearer " + original.token()))
+                .andExpect(status().isOk());
+
+        mvc.perform(refreshRequest(login.id(), login.cookie(), UUID.randomUUID().toString().replace("-", "")))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get(EXPENSES).header(HttpHeaders.AUTHORIZATION, "Bearer " + original.token()))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void csrfChecksAndManualLogoutImmediatelyRevokeExistingAccess() throws Exception {
+        BrowserLogin login = openBrowserSession();
+        BrowserLogin other = openBrowserSession();
+        assertFalse(login.cookie().getPath().equals(other.cookie().getPath()));
+        mvc.perform(post(BROWSER_AUTH + "/" + login.id() + "/logout").cookie(login.cookie())
+                        .header(HttpHeaders.ORIGIN, BROWSER_ORIGIN))
+                .andExpect(status().isForbidden());
+        mvc.perform(get(EXPENSES).header(HttpHeaders.AUTHORIZATION, "Bearer " + login.token()))
+                .andExpect(status().isOk());
+        mvc.perform(post(BROWSER_AUTH + "/" + login.id() + "/logout").cookie(login.cookie())
+                        .header(HttpHeaders.ORIGIN, BROWSER_ORIGIN).header("X-Expense-Session", "1"))
+                .andExpect(status().isNoContent());
+        mvc.perform(get(EXPENSES).header(HttpHeaders.AUTHORIZATION, "Bearer " + login.token()))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get(EXPENSES).header(HttpHeaders.AUTHORIZATION, "Bearer " + other.token()))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void rejectsIdleAndAbsoluteExpiredSessionsAndTheirRefreshCredentials() throws Exception {
+        for (String deadline : List.of("idleUntil", "absoluteUntil")) {
+            BrowserLogin login = openBrowserSession();
+            mongo.getMongoDatabase().getCollection("browser_sessions").updateOne(
+                    new Document("_id", login.id()), new Document("$set", new Document(deadline, new java.util.Date(0))));
+            mvc.perform(get(EXPENSES).header(HttpHeaders.AUTHORIZATION, "Bearer " + login.token()))
+                    .andExpect(status().isUnauthorized());
+            mvc.perform(refreshRequest(login.id(), login.cookie(), UUID.randomUUID().toString().replace("-", "")))
+                    .andExpect(status().isUnauthorized());
+        }
+    }
+
+    private BrowserLogin openBrowserSession() throws Exception {
+        String email = "browser-" + UUID.randomUUID() + "@example.test";
+        String credentials = json.writeValueAsString(Map.of("email", email, "password", "browser-fixture-password"));
+        mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(credentials))
+                .andExpect(status().isAccepted());
+        var response = mvc.perform(post(BROWSER_AUTH + "/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(credentials).header(HttpHeaders.ORIGIN, BROWSER_ORIGIN).header("X-Expense-Session", "1"))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        Cookie cookie = response.getCookie(REFRESH_COOKIE);
+        assertTrue(cookie != null && cookie.isHttpOnly() && cookie.getSecure());
+        assertTrue(response.getHeader(HttpHeaders.SET_COOKIE).contains("SameSite=Strict"));
+        String id = cookie.getPath().substring(BROWSER_AUTH.length() + 1);
+        return new BrowserLogin(id, json.readTree(response.getContentAsString()).path("token").asText(), cookie);
+    }
+
+    private BrowserLogin browserRefresh(String id, Cookie cookie, String attempt) throws Exception {
+        var response = mvc.perform(refreshRequest(id, cookie, attempt))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        return new BrowserLogin(id, json.readTree(response.getContentAsString()).path("token").asText(),
+                response.getCookie(REFRESH_COOKIE));
+    }
+
+    private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder refreshRequest(
+            String id, Cookie cookie, String attempt) throws Exception {
+        return post(BROWSER_AUTH + "/" + id + "/refresh").cookie(cookie)
+                .header(HttpHeaders.ORIGIN, BROWSER_ORIGIN).header("X-Expense-Session", "1")
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("attempt", attempt)));
+    }
+
+    private record BrowserLogin(String id, String token, Cookie cookie) {
     }
 
     @Test

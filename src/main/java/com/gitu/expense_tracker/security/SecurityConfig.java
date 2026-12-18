@@ -37,12 +37,14 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
                                                    JwtService jwtService,
                                                    UserRepository userRepository,
+                                                   BrowserSessions sessions,
                                                    ApiRateLimits rateLimits,
                                                    ObjectMapper objectMapper,
-                                                   @Value("${RENDER:false}") boolean renderHosted) throws Exception {
+                                                   @Value("${RENDER:false}") boolean renderHosted,
+                                                   @Value("${app.trusted-ingress-cidrs:}") String trustedIngress) throws Exception {
         http
-                // Authentication only accepts an explicit Authorization bearer header.
-                // Revisit CSRF protection before adding any browser-managed credentials.
+                // BrowserAuthController checks the exact Origin and a non-simple header for cookie routes.
+                // All other authenticated routes use explicit bearer credentials.
                 .csrf(csrf -> csrf.disable())
                 .formLogin(login -> login.disable())
                 .httpBasic(basic -> basic.disable())
@@ -68,13 +70,16 @@ public class SecurityConfig {
                 .authorizeHttpRequests(authorize -> authorize
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/browser/login",
+                                "/api/auth/browser/{id}/refresh", "/api/auth/browser/{id}/logout").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/health").permitAll()
                         .requestMatchers(HttpMethod.HEAD, "/api/health").permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(new ApiRequestFilter(objectMapper), DisableEncodeUrlFilter.class)
-                .addFilterBefore(new JwtAuthenticationFilter(jwtService, userRepository, objectMapper),
+                .addFilterBefore(new JwtAuthenticationFilter(jwtService, userRepository, sessions, objectMapper),
                         UsernamePasswordAuthenticationFilter.class)
-                .addFilterAfter(new ApiRateLimitFilter(rateLimits, objectMapper), JwtAuthenticationFilter.class);
+                .addFilterAfter(new ApiRateLimitFilter(rateLimits, objectMapper, new ClientPeer(trustedIngress)),
+                        JwtAuthenticationFilter.class);
         return http.build();
     }
 

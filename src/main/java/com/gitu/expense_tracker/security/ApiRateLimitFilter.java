@@ -9,6 +9,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.QueryTimeoutException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -19,6 +21,9 @@ import java.io.IOException;
 final class ApiRateLimitFilter extends OncePerRequestFilter {
     private static final PathPatternRequestMatcher.Builder PATHS = PathPatternRequestMatcher.withDefaults();
     private static final PathPatternRequestMatcher LOGIN = PATHS.matcher(HttpMethod.POST, "/api/auth/login");
+    private static final PathPatternRequestMatcher BROWSER_LOGIN = PATHS.matcher(HttpMethod.POST, "/api/auth/browser/login");
+    private static final PathPatternRequestMatcher BROWSER_REFRESH = PATHS.matcher(HttpMethod.POST,
+            "/api/auth/browser/{id}/refresh");
     private static final PathPatternRequestMatcher REGISTER = PATHS.matcher(HttpMethod.POST, "/api/auth/register");
     private static final PathPatternRequestMatcher API = PATHS.matcher("/api/**");
     private static final PathPatternRequestMatcher HEALTH = PATHS.matcher("/api/health");
@@ -30,10 +35,12 @@ final class ApiRateLimitFilter extends OncePerRequestFilter {
 
     private final ApiRateLimits limits;
     private final ObjectMapper json;
+    private final ClientPeer clientPeer;
 
-    ApiRateLimitFilter(ApiRateLimits limits, ObjectMapper json) {
+    ApiRateLimitFilter(ApiRateLimits limits, ObjectMapper json, ClientPeer clientPeer) {
         this.limits = limits;
         this.json = json;
+        this.clientPeer = clientPeer;
     }
 
     @Override
@@ -46,6 +53,10 @@ final class ApiRateLimitFilter extends OncePerRequestFilter {
             response.setHeader(HttpHeaders.RETRY_AFTER, Integer.toString(exception.retryAfterSeconds()));
             ApiError.write(request, response, json, HttpStatus.TOO_MANY_REQUESTS, RateLimitExceededException.MESSAGE);
             return;
+        } catch (DataAccessResourceFailureException | QueryTimeoutException ignored) {
+            SecurityEvents.DATABASE_UNAVAILABLE.record();
+            ApiError.write(request, response, json, HttpStatus.SERVICE_UNAVAILABLE, ApiError.DATABASE_UNAVAILABLE);
+            return;
         }
         try (permit) {
             chain.doFilter(request, response);
@@ -53,12 +64,16 @@ final class ApiRateLimitFilter extends OncePerRequestFilter {
     }
 
     private ApiRateLimits.Permit check(HttpServletRequest request) {
-        if (LOGIN.matches(request)) {
-            limits.loginPeer(request.getRemoteAddr());
+        if (LOGIN.matches(request) || BROWSER_LOGIN.matches(request)) {
+            limits.loginPeer(clientPeer.resolve(request));
             return null;
         }
         if (REGISTER.matches(request)) {
-            limits.registrationPeer(request.getRemoteAddr());
+            limits.registrationPeer(clientPeer.resolve(request));
+            return null;
+        }
+        if (BROWSER_REFRESH.matches(request)) {
+            limits.refreshPeer(clientPeer.resolve(request));
             return null;
         }
         var authentication = SecurityContextHolder.getContext().getAuthentication();

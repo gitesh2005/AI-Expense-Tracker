@@ -246,3 +246,11 @@ The saved logs record **eight browser checkpoints and one separate API checkpoin
 The checks covered authentication and actual server-side token expiry, allowed and denied origins, browser-visible retry headers, request correlation and no-store, account isolation, exact expense amounts and archive totals, expense editing and deletion, XLSX export, transactional archiving, manual-create idempotent replay, and safe receipt fallback without a write. The tests used synthetic accounts. The December 18 review preserved these results without rerunning the hosted tests.
 
 Live Groq success, alert delivery and retention, and rollback across known-good hosted versions remain unverified. Staging is suspended pending further approved work. [Final hardening tracker](FINAL_HARDENING_PROGRESS.md#final-phase-2-hosted-execution)
+
+## Final Phase 3 local verification
+
+- `scripts/test-security.ps1` with the local JDK 21, Maven cache and Docker isolated Mongo replica set passed. Maven reported 99 tests, zero failures, zero errors and zero skips. Packaging succeeded.
+- Local Docker build `expense-tracker-backend:final-phase3-local` succeeded. Image manifest list digest `sha256:1f27d4214482267a76f57a83fcd333e068aca825d88cb81552c0c7c94483226a`.
+- Local tests cover neutral registration and account preservation, refresh rotation and replay, idempotent retry, logout revocation, independent sessions, idle and absolute expiry, origin and marker enforcement, trusted peer parsing and atomic shared authentication limits.
+- Redacted Gitleaks scan of the staged patch found no leaks.
+- Hosted verification for the exact Phase 3 candidates remains pending. Mandatory production release blockers remain pending: live Groq functionality with an isolated staging credential, alert delivery and log retention, and rollback across two known-good staging versions.

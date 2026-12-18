@@ -63,19 +63,29 @@ public class JwtService {
     }
 
     public String generateToken(String subject) {
+        return generateToken(subject, null);
+    }
+
+    public String generateToken(String subject, String sessionId) {
         Instant now = Instant.now();
         requireSubject(subject);
-        return Jwts.builder()
+        Duration lifetime = sessionId != null && expiration.compareTo(Duration.ofMinutes(15)) > 0
+                ? Duration.ofMinutes(15) : expiration;
+        var builder = Jwts.builder()
                 .issuer(ISSUER)
                 .audience().add(AUDIENCE).and()
                 .subject(subject)
                 .issuedAt(Date.from(now))
-                .expiration(Date.from(now.plus(expiration)))
-                .signWith(signingKey, signingAlgorithm)
-                .compact();
+                .expiration(Date.from(now.plus(lifetime)));
+        if (sessionId != null) builder.claim("sid", sessionId);
+        return builder.signWith(signingKey, signingAlgorithm).compact();
     }
 
     public String parseSubject(String token) {
+        return parseBearer(token).subject();
+    }
+
+    Bearer parseBearer(String token) {
         if (token == null || token.isBlank() || token.length() > MAX_TOKEN_LENGTH) {
             throw new MalformedJwtException("Invalid bearer token length");
         }
@@ -92,7 +102,14 @@ public class JwtService {
                 || Duration.between(issuedAt.toInstant(), expiresAt.toInstant()).compareTo(expiration) > 0) {
             throw new MalformedJwtException("Invalid bearer token lifetime");
         }
-        return claims.getSubject();
+        String sessionId = claims.get("sid", String.class);
+        if (sessionId != null && !BrowserSessions.validId(sessionId)) {
+            throw new MalformedJwtException("Invalid bearer session");
+        }
+        return new Bearer(claims.getSubject(), sessionId);
+    }
+
+    record Bearer(String subject, String sessionId) {
     }
 
     private static void requireSubject(String subject) {

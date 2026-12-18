@@ -188,3 +188,9 @@ Final Phase 1 read-only verification and the staging plan are recorded in [FINAL
 Final Phase 2 was approved for the USD 0 isolated staging plan using synthetic data. The manual Final Phase 1 push at `bac5f9004407e14d5be7b03c0a20f19ccef07e80` and its hosted CI passed. The pre-deployment checkpoint created a separate Atlas Free staging cluster and Netlify Free site and verified the frontend staging build locally. [Final Phase 2 checkpoint](FINAL_HARDENING_PROGRESS.md#final-phase-2--hosted-staging-and-authenticated-integration)
 
 The hosted run passed the core synthetic browser and API smoke checks. Both exact Phase 2 checkpoint builds passed hosted CI. The resumed review found the staging Render API active after an intervening resume event, restored its suspension, and verified that both production deploy IDs were unchanged. Render and Netlify showed USD 0.00 at review time. Live Groq, alert delivery, and rollback rehearsal remain pending. [Hosted verification](FINAL_HARDENING_PROGRESS.md#final-phase-2-hosted-execution)
+
+Unexpected session expiration is queued for Final Phase 3. The user reported a sign-in prompt possibly within one to two minutes. Production applicability, cause and severity remain unverified. The documented 120-second staging test setting was specific to isolated verification. Investigation, policy decisions and implementation await explicit Phase 3 approval. [Finding and acceptance criteria](FINAL_HARDENING_PROGRESS.md#final-phase-3-intake--unexpected-session-expiration)
+
+### Final Phase 3 local checkpoint
+
+Session lifecycle, registration disclosure and authentication abuse controls are implemented and locally verified. The hosted candidate has not yet been verified. See the [Final Phase 3 tracker](FINAL_HARDENING_PROGRESS.md#final-phase-3--remaining-application-security).

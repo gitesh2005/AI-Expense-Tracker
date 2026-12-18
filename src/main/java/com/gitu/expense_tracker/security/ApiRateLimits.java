@@ -1,6 +1,9 @@
 package com.gitu.expense_tracker.security;
 
 import com.gitu.expense_tracker.exception.RateLimitExceededException;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.stereotype.Component;
 
 import java.util.LinkedHashMap;
@@ -17,10 +20,13 @@ public final class ApiRateLimits {
     private final Window registerPeers;
     private final Window loginTotal;
     private final Window registerTotal;
+    private final Window refreshPeers;
+    private final Window refreshTotal;
     private final Window loginAccounts;
     private final Window authenticated;
     private final Window ai;
     private final Window bulk;
+    private final SharedAuthBudget shared;
     private final Semaphore aiSlots = new Semaphore(4);
     private final Semaphore bulkSlots = new Semaphore(2);
 
@@ -28,11 +34,24 @@ public final class ApiRateLimits {
         this(System::nanoTime);
     }
 
+    @Autowired
+    ApiRateLimits(MongoTemplate mongo, @Value("${app.shared-auth-budgets:false}") boolean enabled,
+                  @Value("${security.jwt.secret:}") String secret) {
+        this(System::nanoTime, enabled ? new SharedAuthBudget(mongo, secret) : null);
+    }
+
     ApiRateLimits(LongSupplier ticks) {
+        this(ticks, null);
+    }
+
+    private ApiRateLimits(LongSupplier ticks, SharedAuthBudget shared) {
+        this.shared = shared;
         loginPeers = new Window(60, MAX_KEYS, ticks);
         registerPeers = new Window(15, MAX_KEYS, ticks);
         loginTotal = new Window(120, 1, ticks);
         registerTotal = new Window(30, 1, ticks);
+        refreshPeers = new Window(60, MAX_KEYS, ticks);
+        refreshTotal = new Window(120, 1, ticks);
         loginAccounts = new Window(5, MAX_KEYS, ticks);
         authenticated = new Window(100, MAX_KEYS, ticks);
         ai = new Window(10, MAX_KEYS, ticks);
@@ -40,17 +59,38 @@ public final class ApiRateLimits {
     }
 
     void loginPeer(String peer) {
+        if (shared != null) {
+            shared.take("login-total", INSTANCE, 120);
+            shared.take("login-peer", peer, 60);
+            return;
+        }
         loginPeers.take(peer);
         loginTotal.take(INSTANCE);
     }
 
     void registrationPeer(String peer) {
+        if (shared != null) {
+            shared.take("registration-total", INSTANCE, 30);
+            shared.take("registration-peer", peer, 15);
+            return;
+        }
         registerPeers.take(peer);
         registerTotal.take(INSTANCE);
     }
 
     public void loginAccount(String normalizedEmail) {
-        loginAccounts.take(normalizedEmail);
+        if (shared == null) loginAccounts.take(normalizedEmail);
+        else shared.take("login-account", normalizedEmail, 5);
+    }
+
+    void refreshPeer(String peer) {
+        if (shared != null) {
+            shared.take("refresh-total", INSTANCE, 120);
+            shared.take("refresh-peer", peer, 60);
+            return;
+        }
+        refreshPeers.take(peer);
+        refreshTotal.take(INSTANCE);
     }
 
     void authenticated(String account) {
