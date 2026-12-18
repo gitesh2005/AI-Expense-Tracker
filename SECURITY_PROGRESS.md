@@ -193,4 +193,4 @@ Unexpected session expiration is queued for Final Phase 3. The user reported a s
 
 ### Final Phase 3 local checkpoint
 
-Session lifecycle, registration disclosure and authentication abuse controls are implemented and locally verified. The hosted candidate has not yet been verified. See the [Final Phase 3 tracker](FINAL_HARDENING_PROGRESS.md#final-phase-3--remaining-application-security).
+Session lifecycle, registration disclosure and authentication abuse controls are implemented and locally verified. Both exact code commits passed hosted CI. The staged browser verified neutral registration, renewal, and server-side logout revocation before natural token expiration. See the [Final Phase 3 tracker](FINAL_HARDENING_PROGRESS.md#final-phase-3--remaining-application-security).

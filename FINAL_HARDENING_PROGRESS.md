@@ -6,7 +6,7 @@ This tracker follows the 32 original frontend and backend phases. The two reposi
 | ---: | --- | --- | --- |
 | 1 | Cloud infrastructure security | PARTIALLY COMPLETED | Read-only checks and staging plan completed. Owner evidence remains open. |
 | 2 | Hosted staging and authenticated integration | PARTIALLY COMPLETED | USD 0 synthetic hosted smoke passed. Live Groq, alert delivery, and rollback rehearsal remain unverified. |
-| 3 | Remaining application security | IN PROGRESS | Explicitly approved. Local code and verification complete. Manual pushes, exact hosted CI and isolated staging verification pending. |
+| 3 | Remaining application security | COMPLETED | Exact code commits pushed, both CI runs passed, and authenticated staging verified. Evidence commits await manual push. |
 | 4 | Financial data correctness and reliability | NOT STARTED | Wait for explicit phase approval. |
 | 5 | Performance and scalability optimization | NOT STARTED | Wait for explicit phase approval. |
 | 6 | Production release and rollback | NOT STARTED | Release and production actions require separate explicit approval. |
@@ -109,20 +109,26 @@ git -C "D:\Ai-Expense-Tracker\AI-Expense-Tracker" push origin refs/heads/securit
 
 ## Final Phase 3 — Remaining application security
 
-**Status: IN PROGRESS.** The user approved Phase 3. Both exact Phase 2 evidence commits are on their security branches and hosted CI passed. [Backend CI](https://github.com/gitesh2005/AI-Expense-Tracker/actions/runs/50237696143) · [Frontend CI](https://github.com/gitesh2005/AI-Expense-Tracker-Frontend/actions/runs/50237690675)
+**Status: COMPLETED.** The user approved Phase 3. Both exact Phase 2 evidence commits are on their security branches and hosted CI passed. [Phase 2 backend CI](https://github.com/gitesh2005/AI-Expense-Tracker/actions/runs/50237696143) · [Phase 2 frontend CI](https://github.com/gitesh2005/AI-Expense-Tracker-Frontend/actions/runs/50237690675)
 
 Staging’s 120-second JWT was intentional. The user confirmed the affected site was Netlify staging. The previous browser cleared the session at the signed expiry and had no renewal path. This explains a sign-in prompt at that boundary. An exact timestamp and triggering request were unavailable. The saved production Render value was 3,600 seconds. No production account was used.
 
 | Priority | Finding | Candidate status |
 | --- | --- | --- |
-| High | Bound access credentials could remain valid after browser logout | Implemented server-side per-session revocation, independent sessions, a 15-minute access cap and rotating refresh with replay detection. Local Mongo and browser verification passed. Hosted logout and rotation pending. Prior unbound JWTs retain their signed lifetime. |
-| Medium | Active browser sessions could expire without renewal | Active renewal, 30-minute idle limit, seven-day maximum, and first-party HttpOnly refresh implemented. Local regression passed at a two-minute access lifetime. Netlify proxy and Render integration pending. |
-| Medium | Registration disclosed duplicate accounts by status and body | Both cases now return empty 202. BCrypt and database uniqueness are preserved. Local verification passed. Full email ownership verification remains future work. |
+| High | Access credentials could remain valid after browser logout | Server-side revocation and refresh rotation passed hosted testing. Local Mongo and browser tests also cover independent sessions and replay detection. Prior unbound JWTs retain their signed lifetime. |
+| Medium | Active browser sessions could expire without renewal | Hosted Chromium stayed signed in beyond the original two-minute lifetime and through reload. The 30-minute idle and seven-day absolute limits were verified locally. |
+| Medium | Registration disclosed duplicate accounts by status and body | Hosted Chromium and the API observed an empty 202 for both cases. BCrypt and uniqueness remain in effect. Full email ownership verification remains future work. |
 | Medium | Authentication rate limits depended on socket peer and one process | Opt-in trusted peer attribution and Mongo-coordinated authentication budgets added. Local tests passed. Real ingress peer ranges, upstream sanitization, shared budgets in staging, and scale behavior remain unverified. Other expense limits remain per instance. |
 | Medium | Offline sign-out could leave credentials valid server-side | The browser clears its local session immediately, warns when revocation is unconfirmed and retries while the page stays open. The backend's idle and absolute expiry still apply. |
 
 The backend passed 99 tests with zero failures, errors or skips, including Mongo replica-set tests. Maven packaging and a local Docker build passed. The frontend passed lint, both Vite builds, 106 Chromium tests and three Firefox workflow regressions. The production and staging artifacts have separate, exact auth-only proxy destinations. See the [integration contract](FRONTEND_INTEGRATION_CONTRACT.md#authentication-cors-and-errors).
 
-Git handoff is manual from the existing security branches using the [skip render] and [skip netlify] commit markers. After both pushes, verify the exact hosted CI jobs, unchanged production refs and deployment IDs, then verify the paired candidates in the existing isolated staging resources with synthetic accounts. Check cookie and origin forwarding, no-store, protected expense regressions, renewal and revocation, neutral registration, rate limiting and account isolation. Suspend the existing staging service again after testing. No staging deployment was made for this phase at the local checkpoint.
+### Hosted verification and Git handoff
+
+- GitHub returned backend `dc5935e7c046d4de6edaa3b09165b81f58aa8c13` on `security/backend-hardening` and frontend `45787b6a1db62cd7b978f591f5f91cd66ef13e7d` on `security/frontend-hardening`. All steps completed successfully, including tests, secret scans, dependency scans and build verification. [Backend CI](https://github.com/gitesh2005/AI-Expense-Tracker/actions/runs/50241911852) · [Frontend CI](https://github.com/gitesh2005/AI-Expense-Tracker-Frontend/actions/runs/50241925625)
+- The matching candidates ran on the existing Free staging services. Render deployed the exact backend commit as `dep-dcidcd6gekts73elrhvg`. Netlify published isolated artifact `6b24d640de89debed8bc468e`, and Chromium verified the served JavaScript SHA-256 `fefeb0d7e5d7b2bc76b42a0aec2456e0bd886caee4048361fd306882a7694aea`. No new resources or paid features were created. The Render staging service was suspended after verification. [Render staging](https://dashboard.render.com/web/srv-dchr7iutlv9c738o2ttg) · [Netlify staging artifact](https://app.netlify.com/projects/ai-expense-tracker-staging/deploys/6b24d640de89debed8bc468e)
+- A synthetic account exercised neutral registration, first-party sign-in, protected ledger access, exact CORS, no-store, and the Secure/HttpOnly/SameSite=Strict cookie path. The original 120-second bearer returned 401 at expiry. Renewal rotated the cookie and the new bearer still worked after that expiry and through reload. Logout returned 204, cleared tab credentials and the cookie, and the same renewed bearer returned 401 before it expired. No production account or data was used. Earlier staging expense workflows were carried forward and covered by the current CI regression suites.
+- Before and after deployment, backend `main` stayed at `a1ea584a7faa44be008f2a2bfa8427668542f377` and frontend `main` stayed at `c898e2fe58ec21b39b1e3f8ed20a494f877fa651`. Production Render continued serving `dep-dcge09bl550s73epqqp0` and Netlify continued serving `6adda4434153b3c06e27c8c8`.
+- The hosted evidence commits are documentation-only and use the established manual push. Final Phase 4 requires explicit approval.
 
 Mandatory production release blockers remain pending: live Groq functionality with an isolated staging credential, alert delivery and log retention, and rollback across two known-good staging versions.

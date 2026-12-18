@@ -1,6 +1,6 @@
 # Frontend integration contract
 
-This contract describes the Final Phase 3 candidate. The backend base URL is `https://ai-expense-tracker-ow9p.onrender.com`. The frontend production origin is `https://ai-expense-tracker-frontend.netlify.app`. Authenticated hosted integration of this candidate remains a release gate.
+This contract describes the Final Phase 3 candidate. The backend base URL is `https://ai-expense-tracker-ow9p.onrender.com`. The frontend production origin is `https://ai-expense-tracker-frontend.netlify.app`. The candidate passed authenticated verification through the isolated hosted staging pair. The production rollout and remaining release blockers are tracked separately. [Hosted verification record](FINAL_HARDENING_PROGRESS.md#hosted-verification-and-git-handoff)
 
 ## API
 
