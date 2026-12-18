@@ -8,7 +8,7 @@ This tracker follows the 32 original frontend and backend phases. The two reposi
 | 2 | Hosted staging and authenticated integration | PARTIALLY COMPLETED | USD 0 synthetic hosted smoke passed. Live Groq, alert delivery, and rollback rehearsal remain unverified. |
 | 3 | Remaining application security | COMPLETED | Exact code commits pushed, both CI runs passed, and authenticated staging verified. Evidence commits await manual push. |
 | 4 | Financial data correctness and reliability | COMPLETED | Exact implementation commits and CI verified, and the paired synthetic staging smoke passed. Hosted evidence awaits manual push. |
-| 5 | Performance and scalability optimization | IN PROGRESS | Explicitly approved. Staging baseline measured and candidate fixes prepared. Candidate push, CI and before-and-after staging comparison remain. |
+| 5 | Performance and scalability optimization | COMPLETED | Exact candidate CI and the paired staging comparison passed. Before-and-after evidence awaits manual push. |
 | 6 | Production release and rollback | NOT STARTED | Release and production actions require separate explicit approval. |
 
 ## Final Phase 1 — Cloud infrastructure security
@@ -165,3 +165,5 @@ The two Final Phase 3 documentation commits are on their exact security branches
 The Phase 4 hosted evidence commits `d3e03fd9312f24f9c71c686ca5c1c7da1841b0f6` and `a27afbbdfa173161695f03cdd94171c3ff7278fa` reached their expected GitHub security branches. CI passed on both exact commits. [Backend CI](https://github.com/gitesh2005/AI-Expense-Tracker/actions/runs/50263330278) · [Frontend CI](https://github.com/gitesh2005/AI-Expense-Tracker-Frontend/actions/runs/50263338339)
 
 The existing Free staged pair was used only for the approved synthetic baseline. Three concurrent sessions completed 72 requests with no errors. The eight-session step stopped on three HTTP 500s and did not establish capacity at eight. The candidate fixes the session touch query, reduces ledger summary mapping and round trips, and generates XLSX rows with bounded in-memory row retention. Staging was suspended after the baseline. The exact candidate replay and open release gates are recorded in the [performance report](PERFORMANCE_VERIFICATION.md).
+
+The exact backend candidate `72e2b2f32eaf3283230e5785563b36e7b80fc2b3` passed hosted CI and staged on Render deploy `dep-dcifq161egvs73bj762g`. The repeated workload completed 332 API reads with zero errors, including 240 requests from eight synthetic sessions. All three workbook downloads returned HTTP 200. Production refs and deployment IDs stayed at their baselines. Staging is suspended. Final Phase 6 awaits explicit approval. Live Groq, alert delivery and log retention, and a two-version rollback rehearsal remain mandatory production release gates. [Candidate CI](https://github.com/gitesh2005/AI-Expense-Tracker/actions/runs/50265914352)

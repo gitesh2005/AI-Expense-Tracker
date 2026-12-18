@@ -32,3 +32,17 @@ Both Phase 4 evidence commits and CI runs were verified before this work. The ba
 Manually push the reviewed backend candidate to `security/backend-hardening`. Verify the exact hosted CI workflow. On the approved Free staging pair, deploy only the backend candidate, reuse the 1,001-row fixture, and rerun the same 1, 3 and 8 concurrent workload, recording results past the idle touch interval. Repeat one sequential and two concurrent 1,001-row exports, and verify exact totals, a safe cell representation and a healthy ledger afterwards. Compare latency, throughput, errors and resource samples with this baseline. Then suspend staging again. Request Phase 6 approval only after the candidate result is recorded.
 
 Live Groq success, alert delivery and log retention, and the two-version rollback rehearsal remain mandatory production release gates. Neither production branch or deployment was changed for Phase 5.
+
+## Hosted candidate comparison
+
+The exact backend candidate `72e2b2f32eaf3283230e5785563b36e7b80fc2b3` passed GitHub CI and was deployed only to existing Free Render staging as `dep-dcifq161egvs73bj762g`. The same harness, concurrency ladder, pacing, and 1,001-row fixture were reused. The initial ledger returned the exact 10.01 total. The eight-session interval lasted 32.29 seconds and continued beyond the original session activity touch interval. [Candidate CI](https://github.com/gitesh2005/AI-Expense-Tracker/actions/runs/50265914352)
+
+| Concurrent sessions | Requests | Observed requests/s | Mean | P95 | P99 | Errors |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 20 | 0.97 | 485 ms | 772 ms | 993 ms | 0 |
+| 3 | 72 | 2.57 | 584 ms | 765 ms | 4,095 ms | 0 |
+| 8 | 240 | 7.43 | 498 ms | 839 ms | 1,437 ms | 0 |
+
+The three-session mean and P99 were higher than baseline, despite a lower P95. The one-session dense first page averaged 755 ms, down from 879 ms across five samples per version. Eight concurrent sessions passed this workload. Capacity at higher concurrency and sustained capacity remain unmeasured. Render's 30-second samples peaked at 0.1214 of 0.15 vCPU and about 205.2 of 512 MiB RAM across the candidate run. The baseline Atlas plan remains the verified database evidence.
+
+The sequential 1,001-row XLSX download took 13.686 seconds and the two parallel downloads took 2.999 and 2.600 seconds. All returned 200, compared with 26.144 seconds sequential and 14.185 and 14.279 seconds in parallel for the baseline. The comparison is from one run per version and includes staging variability. Exact spreadsheet content is covered by the candidate's CI and the prior hosted financial correctness evidence. Staging Render was suspended again. Production main and both published deployment IDs were verified unchanged.
