@@ -30,15 +30,17 @@ public class AuthService {
     private final JwtService jwtService;
     private final ApiRateLimits rateLimits;
     private final BrowserSessions sessions;
+    private final AccountSecurityService accountSecurity;
     private final String unknownAccountPasswordHash;
 
     public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService,
-                       ApiRateLimits rateLimits, BrowserSessions sessions) {
+                       ApiRateLimits rateLimits, BrowserSessions sessions, AccountSecurityService accountSecurity) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.rateLimits = rateLimits;
         this.sessions = sessions;
+        this.accountSecurity = accountSecurity;
         this.unknownAccountPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
@@ -52,7 +54,8 @@ public class AuthService {
         user.setPasswordHash(passwordEncoder.encode(request.password()));
         user.setCreatedAt(Instant.now());
         try {
-            user = userRepository.save(user);
+            userRepository.save(user);
+            accountSecurity.request(user.getEmail(), AccountSecurityService.Purpose.VERIFY);
         } catch (DuplicateKeyException ignored) {
             // The unique email index prevents overwrites and the public response is identical.
         }
@@ -60,6 +63,11 @@ public class AuthService {
 
     public AuthResponse login(LoginRequest request) {
         User user = authenticate(request);
+        if (user.getCredentialVersion() != null) {
+            var session = sessions.open(user.getId(), user.getCredentialVersion());
+            return new AuthResponse(jwtService.generateToken(user.getId(), session.id(), session.credentialVersion()),
+                    UserResponse.from(user));
+        }
         return new AuthResponse(jwtService.generateToken(user.getId(), sessions.open(user.getId()).id()),
                 UserResponse.from(user));
     }
@@ -81,14 +89,14 @@ public class AuthService {
         return user;
     }
 
-    private boolean canHashPassword(String password) {
+    static boolean canHashPassword(String password) {
         return password != null
                 && password.length() <= BCRYPT_MAX_PASSWORD_BYTES
                 && StandardCharsets.UTF_8.newEncoder().canEncode(password)
                 && password.getBytes(StandardCharsets.UTF_8).length <= BCRYPT_MAX_PASSWORD_BYTES;
     }
 
-    private String normalizeEmail(String email) {
+    static String normalizeEmail(String email) {
         return email.trim().toLowerCase(Locale.ROOT);
     }
 }

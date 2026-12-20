@@ -55,7 +55,7 @@ class AuthControllerTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.standaloneSetup(new AuthController(new AuthService(repository, encoder, jwtService,
-                        new ApiRateLimits(), sessions), sessions))
+                        new ApiRateLimits(), sessions, mock(com.gitu.expense_tracker.service.AccountSecurityService.class)), sessions))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }

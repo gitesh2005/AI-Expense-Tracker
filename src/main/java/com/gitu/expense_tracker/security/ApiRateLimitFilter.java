@@ -25,6 +25,10 @@ final class ApiRateLimitFilter extends OncePerRequestFilter {
     private static final PathPatternRequestMatcher BROWSER_REFRESH = PATHS.matcher(HttpMethod.POST,
             "/api/auth/browser/{id}/refresh");
     private static final PathPatternRequestMatcher REGISTER = PATHS.matcher(HttpMethod.POST, "/api/auth/register");
+    private static final java.util.List<PathPatternRequestMatcher> RECOVERY = java.util.List.of(
+            PATHS.matcher(HttpMethod.POST, "/api/auth/forgot-password"),
+            PATHS.matcher(HttpMethod.POST, "/api/auth/reset-password"),
+            PATHS.matcher(HttpMethod.POST, "/api/auth/verify-email"));
     private static final PathPatternRequestMatcher API = PATHS.matcher("/api/**");
     private static final PathPatternRequestMatcher HEALTH = PATHS.matcher("/api/health");
     private static final PathPatternRequestMatcher CREATE = PATHS.matcher(HttpMethod.POST, "/api/expenses");
@@ -70,6 +74,10 @@ final class ApiRateLimitFilter extends OncePerRequestFilter {
         }
         if (REGISTER.matches(request)) {
             limits.registrationPeer(clientPeer.resolve(request));
+            return null;
+        }
+        if (RECOVERY.stream().anyMatch(matcher -> matcher.matches(request))) {
+            limits.recoveryPeer(clientPeer.resolve(request));
             return null;
         }
         if (BROWSER_REFRESH.matches(request)) {

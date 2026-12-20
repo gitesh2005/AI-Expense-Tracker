@@ -46,8 +46,11 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -185,6 +188,74 @@ class ExpenseAuthorizationTest {
                 .andExpect(status().isNoContent());
         mvc.perform(get(EXPENSES).header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void passwordRecoveryConsumesTheProofAndRevokesBrowserAndLegacySessions() throws Exception {
+        String token = "R".repeat(43);
+        first.setPasswordHash(passwordEncoder.encode("isolated-current-password"));
+        first.setPasswordResetHash(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                .digest(token.getBytes(StandardCharsets.US_ASCII))));
+        first.setPasswordResetUntil(Instant.now().plusSeconds(300));
+        users.save(first);
+        String legacy = bearer(first);
+        String login = json.writeValueAsString(Map.of("email", first.getEmail(), "password", "isolated-current-password"));
+        var session = mvc.perform(post(BROWSER_AUTH + "/login").header(HttpHeaders.ORIGIN, BROWSER_ORIGIN)
+                        .header("X-Expense-Session", "1").contentType(MediaType.APPLICATION_JSON).content(login))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        String access = json.readTree(session.getContentAsByteArray()).get("token").asText();
+        String cookie = session.getHeader(HttpHeaders.SET_COOKIE);
+        String sessionId = cookie.split("Path=" + BROWSER_AUTH + "/")[1].split(";")[0];
+        String reset = json.writeValueAsString(Map.of("token", token, "newPassword", "isolated-updated-password"));
+        mvc.perform(post("/api/auth/reset-password").contentType(MediaType.APPLICATION_JSON).content(reset))
+                .andExpect(status().isNoContent());
+        mvc.perform(post("/api/auth/reset-password").contentType(MediaType.APPLICATION_JSON).content(reset))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get(EXPENSES).header(HttpHeaders.AUTHORIZATION, legacy)).andExpect(status().isUnauthorized());
+        mvc.perform(get(EXPENSES).header(HttpHeaders.AUTHORIZATION, "Bearer " + access)).andExpect(status().isUnauthorized());
+        mvc.perform(post(BROWSER_AUTH + "/" + sessionId + "/refresh").header(HttpHeaders.ORIGIN, BROWSER_ORIGIN)
+                        .header("X-Expense-Session", "1").cookie(new Cookie(REFRESH_COOKIE, cookie.substring(cookie.indexOf('=') + 1, cookie.indexOf(';'))))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"attempt\":\"" + "e".repeat(32) + "\"}"))
+                .andExpect(status().isUnauthorized());
+        var changed = users.findById(first.getId()).orElseThrow();
+        assertTrue(passwordEncoder.matches("isolated-updated-password", changed.getPasswordHash()));
+        assertTrue(changed.getEmailVerifiedAt() != null && changed.getPasswordResetHash() == null);
+        assertTrue(expenses.existsById(firstExpense.getId()));
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(login))
+                .andExpect(status().isUnauthorized());
+        var newLogin = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(login.replace("isolated-current-password", "isolated-updated-password")))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        String newToken = json.readTree(newLogin.getContentAsByteArray()).get("token").asText();
+        mvc.perform(get(EXPENSES).header(HttpHeaders.AUTHORIZATION, "Bearer " + newToken)).andExpect(status().isOk());
+    }
+
+    @Test
+    void emailProofExpiresAndPasswordChangeRequiresTheCurrentPassword() throws Exception {
+        String token = "V".repeat(43);
+        first.setPasswordHash(passwordEncoder.encode("isolated-current-password"));
+        first.setEmailVerificationHash(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                .digest(token.getBytes(StandardCharsets.US_ASCII))));
+        first.setEmailVerificationUntil(Instant.now().minusSeconds(20));
+        users.save(first);
+        String proof = json.writeValueAsString(Map.of("token", token));
+        mvc.perform(post("/api/auth/verify-email").contentType(MediaType.APPLICATION_JSON).content(proof))
+                .andExpect(status().isBadRequest());
+        first.setEmailVerificationUntil(Instant.now().plusSeconds(300));
+        users.save(first);
+        mvc.perform(post("/api/auth/verify-email").contentType(MediaType.APPLICATION_JSON).content(proof))
+                .andExpect(status().isNoContent());
+        mvc.perform(post("/api/auth/verify-email").contentType(MediaType.APPLICATION_JSON).content(proof))
+                .andExpect(status().isBadRequest());
+        String legacy = bearer(first);
+        String change = json.writeValueAsString(Map.of("currentPassword", "isolated-current-password", "newPassword", "isolated-new-password"));
+        mvc.perform(post("/api/auth/change-password").header(HttpHeaders.AUTHORIZATION, legacy)
+                        .contentType(MediaType.APPLICATION_JSON).content(change.replace("isolated-current-password", "wrong")))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get(EXPENSES).header(HttpHeaders.AUTHORIZATION, legacy)).andExpect(status().isOk());
+        mvc.perform(post("/api/auth/change-password").header(HttpHeaders.AUTHORIZATION, legacy)
+                        .contentType(MediaType.APPLICATION_JSON).content(change)).andExpect(status().isNoContent());
+        mvc.perform(get(EXPENSES).header(HttpHeaders.AUTHORIZATION, legacy)).andExpect(status().isUnauthorized());
     }
 
     @Test

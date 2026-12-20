@@ -67,6 +67,10 @@ public class JwtService {
     }
 
     public String generateToken(String subject, String sessionId) {
+        return generateToken(subject, sessionId, null);
+    }
+
+    public String generateToken(String subject, String sessionId, String credentialVersion) {
         Instant now = Instant.now();
         requireSubject(subject);
         Duration lifetime = sessionId != null && expiration.compareTo(Duration.ofMinutes(15)) > 0
@@ -78,6 +82,7 @@ public class JwtService {
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plus(lifetime)));
         if (sessionId != null) builder.claim("sid", sessionId);
+        if (credentialVersion != null) builder.claim("cv", credentialVersion);
         return builder.signWith(signingKey, signingAlgorithm).compact();
     }
 
@@ -106,10 +111,10 @@ public class JwtService {
         if (sessionId != null && !BrowserSessions.validId(sessionId)) {
             throw new MalformedJwtException("Invalid bearer session");
         }
-        return new Bearer(claims.getSubject(), sessionId);
+        return new Bearer(claims.getSubject(), sessionId, claims.get("cv", String.class));
     }
 
-    record Bearer(String subject, String sessionId) {
+    record Bearer(String subject, String sessionId, String credentialVersion) {
     }
 
     private static void requireSubject(String subject) {

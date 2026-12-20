@@ -24,6 +24,28 @@ public class User {
     @ToString.Exclude
     private String passwordHash;
 
+    @JsonIgnore
+    @ToString.Exclude
+    private String credentialVersion;
+
+    private Instant emailVerifiedAt;
+
+    @JsonIgnore
+    @ToString.Exclude
+    @Indexed(sparse = true)
+    private String passwordResetHash;
+
+    @JsonIgnore
+    private Instant passwordResetUntil;
+
+    @JsonIgnore
+    @ToString.Exclude
+    @Indexed(sparse = true)
+    private String emailVerificationHash;
+
+    @JsonIgnore
+    private Instant emailVerificationUntil;
+
     @CreatedDate
     private Instant createdAt;
 }
