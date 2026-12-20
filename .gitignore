@@ -31,3 +31,22 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# Local credentials and deployment material
+.env
+.env.*
+.envrc
+!/.env.example
+application-local.*
+application-secrets.*
+application-*.local.*
+settings-local.xml
+settings-security.xml
+credentials*.json
+secrets/
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*.keystore
