@@ -22,6 +22,7 @@ import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.session.DisableEncodeUrlFilter;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
+import org.springframework.web.filter.CorsFilter;
 
 
 @Configuration
@@ -41,6 +42,7 @@ public class SecurityConfig {
                                                    ApiRateLimits rateLimits,
                                                    ObjectMapper objectMapper,
                                                    @Value("${RENDER:false}") boolean renderHosted,
+                                                   @Value("${app.release.maintenance:false}") boolean releaseMaintenance,
                                                    @Value("${app.trusted-ingress-cidrs:}") String trustedIngress) throws Exception {
         http
                 // BrowserAuthController checks the exact Origin and a non-simple header for cookie routes.
@@ -80,6 +82,9 @@ public class SecurityConfig {
                         UsernamePasswordAuthenticationFilter.class)
                 .addFilterAfter(new ApiRateLimitFilter(rateLimits, objectMapper, new ClientPeer(trustedIngress)),
                         JwtAuthenticationFilter.class);
+        if (releaseMaintenance) {
+            http.addFilterAfter(new ReleaseMaintenanceFilter(objectMapper), CorsFilter.class);
+        }
         return http.build();
     }
 
