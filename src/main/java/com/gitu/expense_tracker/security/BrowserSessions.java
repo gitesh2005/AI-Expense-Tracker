@@ -43,9 +43,13 @@ public class BrowserSessions {
     }
 
     public Issued open(String owner) {
+        return open(owner, null);
+    }
+
+    public Issued open(String owner, String credentialVersion) {
         Instant now = Instant.now();
         Entry entry = new Entry(UUID.randomUUID().toString().replace("-", ""), owner, 0,
-                now.plus(IDLE), now.plus(MAX_AGE), false, null, null);
+                now.plus(IDLE), now.plus(MAX_AGE), false, null, null, credentialVersion);
         mongo.insert(entry);
         return issued(entry, now);
     }
@@ -118,7 +122,7 @@ public class BrowserSessions {
 
     private Issued issued(Entry entry, Instant now) {
         return new Issued(entry.id(), entry.owner(), credential(entry.id(), entry.version()),
-                Duration.between(now, entry.absoluteUntil()));
+                Duration.between(now, entry.absoluteUntil()), entry.credentialVersion());
     }
 
     private String credential(String id, long version) {
@@ -133,7 +137,10 @@ public class BrowserSessions {
         }
     }
 
-    public record Issued(String id, String owner, String credential, Duration remaining) {
+    public record Issued(String id, String owner, String credential, Duration remaining, String credentialVersion) {
+        public Issued(String id, String owner, String credential, Duration remaining) {
+            this(id, owner, credential, remaining, null);
+        }
         @Override
         public String toString() {
             return "Browser session issuance";
@@ -143,6 +150,6 @@ public class BrowserSessions {
     @Document("browser_sessions")
     record Entry(@Id String id, String owner, long version, Instant idleUntil,
                  @Indexed(expireAfter = "0s") Instant absoluteUntil, boolean revoked,
-                 String lastAttempt, Instant renewedAt) {
+                 String lastAttempt, Instant renewedAt, String credentialVersion) {
     }
 }

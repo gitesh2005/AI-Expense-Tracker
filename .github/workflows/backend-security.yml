@@ -2,7 +2,7 @@ name: Backend security
 
 on:
   push:
-    branches: [main, security/backend-hardening]
+    branches: [main, security/backend-hardening, codex/password-management]
   pull_request:
     branches: [main, security/backend-hardening]
 

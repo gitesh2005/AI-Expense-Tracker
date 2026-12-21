@@ -23,6 +23,9 @@ public final class ApiRateLimits {
     private final Window refreshPeers;
     private final Window refreshTotal;
     private final Window loginAccounts;
+    private final Window recoveryPeers;
+    private final Window recoveryTotal;
+    private final Window passwordAccounts;
     private final Window authenticated;
     private final Window ai;
     private final Window bulk;
@@ -53,6 +56,9 @@ public final class ApiRateLimits {
         refreshPeers = new Window(60, MAX_KEYS, ticks);
         refreshTotal = new Window(120, 1, ticks);
         loginAccounts = new Window(5, MAX_KEYS, ticks);
+        recoveryPeers = new Window(6, MAX_KEYS, ticks);
+        recoveryTotal = new Window(30, 1, ticks);
+        passwordAccounts = new Window(4, MAX_KEYS, ticks);
         authenticated = new Window(100, MAX_KEYS, ticks);
         ai = new Window(10, MAX_KEYS, ticks);
         bulk = new Window(3, MAX_KEYS, ticks);
@@ -81,6 +87,21 @@ public final class ApiRateLimits {
     public void loginAccount(String normalizedEmail) {
         if (shared == null) loginAccounts.take(normalizedEmail);
         else shared.take("login-account", normalizedEmail, 5);
+    }
+
+    void recoveryPeer(String peer) {
+        if (shared != null) {
+            shared.take("recovery-total", INSTANCE, 30);
+            shared.take("recovery-peer", peer, 6);
+        } else {
+            recoveryPeers.take(peer);
+            recoveryTotal.take(INSTANCE);
+        }
+    }
+
+    public void passwordAccount(String account) {
+        if (shared != null) shared.take("password-account", account, 4);
+        else passwordAccounts.take(account);
     }
 
     void refreshPeer(String peer) {

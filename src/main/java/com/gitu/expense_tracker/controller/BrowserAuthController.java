@@ -26,6 +26,7 @@ import org.springframework.security.access.AccessDeniedException;
 import java.time.Duration;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 
 @RestController
 @RequestMapping("/api/auth/browser")
@@ -50,7 +51,7 @@ public class BrowserAuthController {
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest login, HttpServletRequest request) {
         requireBrowser(request);
         User user = auth.authenticate(login);
-        return response(user, sessions.open(user.getId()));
+        return response(user, sessions.open(user.getId(), user.getCredentialVersion()));
     }
 
     @PostMapping("/{id}/refresh")
@@ -98,9 +99,12 @@ public class BrowserAuthController {
     }
 
     private ResponseEntity<AuthResponse> response(User user, BrowserSessions.Issued issued) {
+        if (!Objects.equals(user.getCredentialVersion(), issued.credentialVersion())) {
+            throw new InvalidCredentialsException();
+        }
         return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE,
                         cookie(issued.id(), issued.credential(), issued.remaining()))
-                .body(new AuthResponse(jwt.generateToken(user.getId(), issued.id()), UserResponse.from(user)));
+                .body(new AuthResponse(jwt.generateToken(user.getId(), issued.id(), issued.credentialVersion()), UserResponse.from(user)));
     }
 
     private String cookie(String id, String value, Duration maxAge) {

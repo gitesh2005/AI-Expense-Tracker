@@ -21,6 +21,7 @@ import tools.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.util.Enumeration;
 import java.util.List;
+import java.util.Objects;
 
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
@@ -49,7 +50,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 var bearer = jwtService.parseBearer(authorization.substring(7).trim());
                 User user = bearer.sessionId() == null || sessions.authorize(bearer.sessionId(), bearer.subject())
                         ? userRepository.findById(bearer.subject()).orElse(null) : null;
-                if (user != null) {
+                if (user != null && Objects.equals(user.getCredentialVersion(), bearer.credentialVersion())) {
                     UserPrincipal principal = new UserPrincipal(user.getId(), user.getEmail(), bearer.sessionId());
                     UsernamePasswordAuthenticationToken authentication =
                             new UsernamePasswordAuthenticationToken(principal, null, List.of());
