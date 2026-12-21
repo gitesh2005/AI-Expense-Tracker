@@ -196,6 +196,15 @@ class ExpenseAuthorizationTest {
         first.setPasswordHash(passwordEncoder.encode("isolated-current-password"));
         first.setPasswordResetHash(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
                 .digest(token.getBytes(StandardCharsets.US_ASCII))));
+        String reset = json.writeValueAsString(Map.of("token", token, "newPassword", "isolated-updated-password"));
+        first.setPasswordResetUntil(Instant.now().minusSeconds(20));
+        users.save(first);
+        mvc.perform(post("/api/auth/reset-password").contentType(MediaType.APPLICATION_JSON).content(reset))
+                .andExpect(status().isBadRequest());
+        var unchanged = users.findById(first.getId()).orElseThrow();
+        assertEquals(first.getPasswordHash(), unchanged.getPasswordHash());
+        assertEquals(first.getCredentialVersion(), unchanged.getCredentialVersion());
+
         first.setPasswordResetUntil(Instant.now().plusSeconds(300));
         users.save(first);
         String legacy = bearer(first);
@@ -206,7 +215,6 @@ class ExpenseAuthorizationTest {
         String access = json.readTree(session.getContentAsByteArray()).get("token").asText();
         String cookie = session.getHeader(HttpHeaders.SET_COOKIE);
         String sessionId = cookie.split("Path=" + BROWSER_AUTH + "/")[1].split(";")[0];
-        String reset = json.writeValueAsString(Map.of("token", token, "newPassword", "isolated-updated-password"));
         mvc.perform(post("/api/auth/reset-password").contentType(MediaType.APPLICATION_JSON).content(reset))
                 .andExpect(status().isNoContent());
         mvc.perform(post("/api/auth/reset-password").contentType(MediaType.APPLICATION_JSON).content(reset))
